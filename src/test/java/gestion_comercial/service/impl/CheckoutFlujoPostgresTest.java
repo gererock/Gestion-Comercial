@@ -40,6 +40,8 @@ class CheckoutFlujoPostgresTest {
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate sql;
+    @Autowired org.springframework.context.ApplicationContext contexto;
+    @Autowired gestion_comercial.security.JwtService jwt;
 
     @Test
     void registroLoginEnvioYRetiroPersistenLosImportesDeLaOfertaYReservanStock() throws Exception {
@@ -131,6 +133,120 @@ class CheckoutFlujoPostgresTest {
         assertEquals(5, productos.findById(activo.getIdProducto()).orElseThrow().getStockActual());
     }
 
+
+    @Test
+    void misPedidosUnificaTodosLosEstadosYConservaImportesYDireccionHistoricos() throws Exception {
+        Comprador comprador = registrarYEntrar();
+        Comprador otro = registrarYEntrar();
+        String ruta = "/api/cliente/pedidos";
+        mvc.perform(get(ruta).header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        var fecha = java.time.LocalDateTime.of(2025, 5, 10, 10, 0);
+        int primero = pedidoDeConsulta(comprador, "PENDIENTE_APROBACION", fecha.minusDays(1), false, "ONLINE");
+        mvc.perform(get(ruta).header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].idPedido").value(primero));
+
+        var ids = new java.util.ArrayList<Integer>();
+        ids.add(primero);
+        String[] estados = {"PENDIENTE_APROBACION", "CONFIRMADO", "EN_PREPARACION", "LISTO_PARA_RETIRAR",
+                "LISTO_PARA_ENVIAR", "ENVIADO", "ENTREGADO", "CANCELADO"};
+        for (int i = 1; i < estados.length; i++) {
+            ids.add(pedidoDeConsulta(comprador, estados[i], fecha, i >= 4 && i <= 6, "ONLINE"));
+        }
+        int entregado = ids.get(6);
+        int ajeno = pedidoDeConsulta(otro, "ENTREGADO", fecha.plusDays(1), true, "ONLINE");
+        int local = pedidoDeConsulta(comprador, "ENTREGADO", fecha.plusDays(1), false, "LOCAL");
+
+        var producto = producto(EstadoProducto.ACTIVO, true, false);
+        sql.update("""
+                insert into detalle_pedido(id_pedido,id_producto,cantidad,precio_unitario,descuento_aplicado,subtotal)
+                values(?,?,2,100,20,180)
+                """, entregado, producto.getIdProducto());
+        producto.setPrecioVenta(new BigDecimal("99999.50"));
+        productos.saveAndFlush(producto);
+
+        var listado = mvc.perform(get(ruta).param("idCliente", String.valueOf(otro.cliente()))
+                        .header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(estados.length));
+        for (int pos = 0; pos < estados.length; pos++) {
+            int i = estados.length - 1 - pos;
+            listado.andExpect(jsonPath("$[" + pos + "].idPedido").value(ids.get(i)))
+                    .andExpect(jsonPath("$[" + pos + "].estadoPedido").value(estados[i]));
+        }
+        listado.andExpect(jsonPath("$[1].estadoPago").value("PAGADO"))
+                .andExpect(jsonPath("$[1].medioEntrega").value("ENVIO"))
+                .andExpect(jsonPath("$[7].medioEntrega").value("RETIRO_LOCAL"));
+
+        mvc.perform(get(ruta + "/" + entregado).header("Authorization", comprador.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.direccionEnvio").value("Domicilio historico 123"))
+                .andExpect(jsonPath("$.medioPago").value("Efectivo"))
+                .andExpect(jsonPath("$.total").value(180))
+                .andExpect(jsonPath("$.descuentoOferta").value(20))
+                .andExpect(jsonPath("$.productos[0].idProducto").value(producto.getIdProducto()))
+                .andExpect(jsonPath("$.productos[0].nombre").value(producto.getNombre()))
+                .andExpect(jsonPath("$.productos[0].cantidad").value(2))
+                .andExpect(jsonPath("$.productos[0].precioUnitario").value(100))
+                .andExpect(jsonPath("$.productos[0].subtotal").value(180));
+
+        for (int id : new int[]{ajeno, local, 0, -1, Integer.MAX_VALUE}) {
+            mvc.perform(get(ruta + "/" + id).header("Authorization", comprador.token()))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get(ruta + "/no-es-un-id").header("Authorization", comprador.token()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cliente/historial-compras").header("Authorization", comprador.token()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void misPedidosProtegeListadoYDetalleYRespetaLosPermisosDeOtrosRoles() throws Exception {
+        Comprador comprador = registrarYEntrar();
+        var mapper = new gestion_comercial.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(mapper, "jwtSecret",
+                contexto.getEnvironment().getRequiredProperty("app.jwt.secret"));
+        org.springframework.test.util.ReflectionTestUtils.setField(mapper, "jwtExpiration", -1000L);
+        var cliente = usuarios.findByEmailIgnoreCase(comprador.correo()).orElseThrow();
+        String vencido = "Bearer " + mapper.generateToken(cliente);
+
+        for (String ruta : new String[]{"/api/cliente/pedidos", "/api/cliente/pedidos/1"}) {
+            mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+            mvc.perform(get(ruta).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
+            mvc.perform(get(ruta).header("Authorization", vencido)).andExpect(status().isUnauthorized());
+        }
+        for (String rol : new String[]{"admin", "vendedor"}) {
+            var usuario = usuarios.findByEmailIgnoreCase(rol + "@gestion.local").orElseThrow();
+            String token = "Bearer " + jwt.generateToken(usuario);
+            mvc.perform(get("/api/cliente/pedidos").header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/vendedor/pedidos/pendientes").header("Authorization", token))
+                    .andExpect(status().isOk());
+            if (rol.equals("admin")) {
+                mvc.perform(get("/api/admin/ventas").header("Authorization", token))
+                        .andExpect(status().isOk());
+            }
+        }
+    }
+
+    private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,
+                                 boolean envio, String tipoVenta) {
+        Integer vendedor = tipoVenta.equals("LOCAL")
+                ? usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow().getIdUsuario()
+                : null;
+        return sql.queryForObject("""
+                insert into pedidos(numero_pedido,id_cliente,id_medio_pago,tipo_venta,estado_pedido,estado_pago,
+                    medio_entrega,localidad_envio,direccion_envio,fecha_creacion,fecha_actualizacion,
+                    subtotal,descuento_oferta,total,id_vendedor_responsable)
+                values(?,?,?,?,?,?,?,?,?,?,?,200,20,180,?) returning id_pedido
+                """, Integer.class, "QA-" + UUID.randomUUID().toString().substring(0, 12),
+                comprador.cliente(), medio("Efectivo"), tipoVenta, estado,
+                estado.equals("ENTREGADO") ? "PAGADO" : "PENDIENTE",
+                envio ? "ENVIO" : "RETIRO_LOCAL", envio ? "VILLA_MARIA" : null,
+                envio ? "Domicilio historico 123" : null, fecha, fecha, vendedor);
+    }
+
     private void rechazar(Comprador comprador, String cuerpo, int estado) throws Exception {
         mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token()).contentType("application/json").content(cuerpo))
                 .andExpect(status().is(estado));
@@ -154,7 +270,7 @@ class CheckoutFlujoPostgresTest {
         return medios.findAll().stream().filter(m -> nombre.equals(m.getNombre())).findFirst().orElseThrow().getIdMedioPago();
     }
 
-    private record Comprador(int cliente, String token) {}
+    private record Comprador(int cliente, String correo, String token) {}
 
     private Comprador registrarYEntrar() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
@@ -168,7 +284,7 @@ class CheckoutFlujoPostgresTest {
                 """.formatted(email, clave))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         int cliente = json.readTree(respuesta).path("IdCliente").asInt();
         assertTrue(cliente > 0);
-        return new Comprador(cliente, "Bearer " + json.readTree(login).path("token").asText());
+        return new Comprador(cliente, email, "Bearer " + json.readTree(login).path("token").asText());
     }
 
     private int direccion(Comprador comprador) throws Exception {

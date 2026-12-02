@@ -69,7 +69,7 @@ public interface PedidoRepository
         @EntityGraph(attributePaths = {
                         "medioPago"
         })
-        List<Pedido> findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDesc(
+        List<Pedido> findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDescIdPedidoDesc(
                         Integer idCliente,
                         TipoVenta tipoVenta);
 
