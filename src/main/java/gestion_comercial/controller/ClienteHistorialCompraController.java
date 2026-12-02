@@ -17,7 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/vendedor/clientes/{idCliente}/historial")
-@PreAuthorize("hasAnyRole('VENDEDOR', 'ADMINISTRADOR')")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 @RequiredArgsConstructor
 public class ClienteHistorialCompraController {
 

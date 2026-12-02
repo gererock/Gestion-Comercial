@@ -69,20 +69,11 @@
             return;
         }
         
-        const btnHistorialCompras =
-            document.getElementById(
-                'btnHistorialCompras'
-            );
-
-
-        btnHistorialCompras.href =
-            `/vendedor/cliente-historial.html?idCliente=${idCliente}`;
-
-
-        if (
-            Auth.obtenerRol() ===
-            'ADMINISTRADOR'
-        ) {
+        if (Auth.obtenerRol() === 'ADMINISTRADOR') {
+            const historial = document.getElementById('btnHistorialCompras');
+            historial.href = '/vendedor/cliente-historial.html?idCliente=' + idCliente;
+            historial.classList.remove('oculto');
+            document.querySelectorAll('[data-solo-admin]').forEach(elemento => elemento.classList.remove('oculto'));
 
             const btnEditarCliente =
                 document.getElementById(

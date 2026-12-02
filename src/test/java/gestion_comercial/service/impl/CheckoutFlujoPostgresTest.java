@@ -483,6 +483,66 @@ class CheckoutFlujoPostgresTest {
                 .andExpect(jsonPath("$.estadoPago").value(pago));
     }
 
+
+    @Test
+    void consultaClientesDelVendedorConservaBusquedaYRestringeHistorialYDatosInternos() throws Exception {
+        var comprador = registrarYEntrar();
+        var otro = registrarYEntrar();
+        String sufijo = UUID.randomUUID().toString().substring(0, 8);
+        sql.update("""
+                update clientes set nombre=?, apellido=?, dni=?, telefono=?, correo=?,
+                razon_social='Fiscal QA', nota_interna='Nota privada QA', descuento_porcentaje=12.50
+                where id_cliente=?
+                """, "Marcela" + sufijo, "Acosta" + sufijo, "DNI" + sufijo, "Tel" + sufijo,
+                "Busca" + sufijo + "@example.test", comprador.cliente());
+        sql.update("update clientes set estado=false where id_cliente=?", otro.cliente());
+        em.clear();
+        int idPedido = pedidoDeConsulta(comprador, "ENTREGADO", java.time.LocalDateTime.now(), false, "ONLINE");
+        var ruta = "/api/vendedor/clientes";
+        var vendedor = tokenOperador("vendedor");
+        var admin = tokenOperador("admin");
+        for (String campo : new String[]{"MARCELA", "aCoStA", "dni", "TEL", "Busca"}) {
+            mvc.perform(get(ruta).param("busqueda", campo + sufijo.substring(0, 6)).header("Authorization", vendedor))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].idCliente").value(comprador.cliente()))
+                    .andExpect(jsonPath("$[0].estado").value(true))
+                    .andExpect(jsonPath("$[0].descuentoPorcentaje").value(12.5))
+                    .andExpect(jsonPath("$[0].razonSocial").doesNotHaveJsonPath())
+                    .andExpect(jsonPath("$[0].notaInterna").doesNotHaveJsonPath());
+        }
+        mvc.perform(get(ruta).param("busqueda", "NoCoincide" + sufijo).header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(ruta + "/" + otro.cliente()).header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value(false))
+                .andExpect(jsonPath("$.dni").isEmpty());
+        String detalle = ruta + "/" + comprador.cliente();
+        mvc.perform(get(detalle).header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.razonSocial").value("Fiscal QA"))
+                .andExpect(jsonPath("$.notaInterna").value("Nota privada QA"));
+        mvc.perform(get(ruta + "/" + Integer.MAX_VALUE).header("Authorization", vendedor))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/admin/clientes/" + comprador.cliente()).header("Authorization", vendedor)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        var expirado = new gestion_comercial.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(expirado, "jwtSecret",
+                contexto.getEnvironment().getRequiredProperty("app.jwt.secret"));
+        org.springframework.test.util.ReflectionTestUtils.setField(expirado, "jwtExpiration", -1000L);
+        String jwtVencido = "Bearer " + expirado.generateToken(
+                usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow());
+        for (String path : new String[]{ruta, detalle, detalle + "/historial", detalle + "/historial/" + idPedido}) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", jwtVencido)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", comprador.token())).andExpect(status().isForbidden());
+        }
+        for (String path : new String[]{detalle + "/historial", detalle + "/historial/" + idPedido}) {
+            mvc.perform(get(path).header("Authorization", vendedor)).andExpect(status().isForbidden());
+            mvc.perform(get(path).header("Authorization", admin)).andExpect(status().isOk());
+        }
+        verificarMisPedidos(comprador, idPedido, "ENTREGADO", "PAGADO");
+    }
+
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,
                                  boolean envio, String tipoVenta) {
         Integer vendedor = tipoVenta.equals("LOCAL")

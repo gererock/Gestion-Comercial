@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.math.BigDecimal;
+import org.springframework.security.core.Authentication;
 
 
 @RestController
@@ -34,41 +36,26 @@ public class ClienteConsultaController {
             clienteConsultaService;
 
     @GetMapping
-    public ResponseEntity<
-            List<ClienteConsultaResponse>
-            >
-    listar(
-
-            @RequestParam(
-                    required = false
-            )
-            String busqueda
-    ) {
-
-        return ResponseEntity.ok(
-                clienteConsultaService
-                        .listar(
-                                busqueda
-                        )
-        );
+    public ResponseEntity<List<?>> listar(@RequestParam(required = false) String busqueda, Authentication auth) {
+        var clientes = clienteConsultaService.listar(busqueda);
+        return ResponseEntity.ok(esAdministrador(auth) ? clientes : clientes.stream().map(ClienteVendedor::desde).toList());
     }
 
-
     @GetMapping("/{idCliente}")
-    public ResponseEntity<
-            ClienteConsultaResponse
-            >
-    buscarPorId(
+    public ResponseEntity<?> buscarPorId(@PathVariable Integer idCliente, Authentication auth) {
+        var cliente = clienteConsultaService.buscarPorId(idCliente);
+        return ResponseEntity.ok(esAdministrador(auth) ? cliente : ClienteVendedor.desde(cliente));
+    }
 
-            @PathVariable
-            Integer idCliente
-    ) {
+    private boolean esAdministrador(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(autoridad -> "ROLE_ADMINISTRADOR".equals(autoridad.getAuthority()));
+    }
 
-        return ResponseEntity.ok(
-                clienteConsultaService
-                        .buscarPorId(
-                                idCliente
-                        )
-        );
+    private record ClienteVendedor(Integer idCliente, String nombre, String apellido, String dni,
+                                   String telefono, String correo, Boolean estado, BigDecimal descuentoPorcentaje) {
+        private static ClienteVendedor desde(ClienteConsultaResponse cliente) {
+            return new ClienteVendedor(cliente.idCliente(), cliente.nombre(), cliente.apellido(), cliente.dni(),
+                    cliente.telefono(), cliente.correo(), cliente.estado(), cliente.descuentoPorcentaje());
+        }
     }
 }

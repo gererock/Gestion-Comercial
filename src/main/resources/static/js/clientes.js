@@ -442,34 +442,11 @@
         );
 
 
-        article.appendChild(
-            crearDato(
-                'Razón social',
-                cliente.razonSocial
-                || 'No informada'
-            )
-        );
-
-
-        article.appendChild(
-            crearDato(
-                'Descuento',
-                obtenerDescuento(
-                    cliente
-                )
-            )
-        );
-
-
-        article.appendChild(
-            crearDato(
-                'Nota interna',
-                cliente.notaInterna
-                    ? 'Sí'
-                    : 'No'
-            )
-        );
-
+        if (Auth.obtenerRol() === 'ADMINISTRADOR') {
+            article.appendChild(crearDato('Razón social', cliente.razonSocial || 'No informada'));
+            article.appendChild(crearDato('Descuento', obtenerDescuento(cliente)));
+            article.appendChild(crearDato('Nota interna', cliente.notaInterna ? 'Sí' : 'No'));
+        }
 
         const acciones =
             document.createElement(

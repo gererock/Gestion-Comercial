@@ -35,42 +35,9 @@ public class ClienteConsultaService
             String busqueda
     ) {
 
-        List<Cliente> clientes;
-
-
-        
-
-        if (
-                busqueda == null
-        ) {
-
-            clientes =
-                    clienteRepository
-                            .findAllByOrderByNombreAscApellidoAsc();
-
-
-            return convertirLista(
-                    clientes
-            );
+        if (busqueda == null || busqueda.isEmpty()) {
+            return convertirLista(clienteRepository.findAllByOrderByNombreAscApellidoAsc());
         }
-
-
-
-        if (
-                busqueda.isEmpty()
-        ) {
-
-            clientes =
-                    clienteRepository
-                            .findAllByOrderByNombreAscApellidoAsc();
-
-
-            return convertirLista(
-                    clientes
-            );
-        }
-
-
 
         if (
                 busqueda.isBlank()
@@ -103,16 +70,7 @@ public class ClienteConsultaService
         }
 
 
-        clientes =
-                clienteRepository
-                        .buscarClientes(
-                                normalizada
-                        );
-
-
-        return convertirLista(
-                clientes
-        );
+        return convertirLista(clienteRepository.buscarClientes(normalizada));
     }
 
 
