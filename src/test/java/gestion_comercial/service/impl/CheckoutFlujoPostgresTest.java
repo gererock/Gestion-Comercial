@@ -543,6 +543,101 @@ class CheckoutFlujoPostgresTest {
         verificarMisPedidos(comprador, idPedido, "ENTREGADO", "PAGADO");
     }
 
+
+    @Test
+    void consultaInternaDeProductosRespetaFiltrosPermisosYStockLibreTrasReservar() throws Exception {
+        var cliente = registrarYEntrar();
+        String vendedor = tokenOperador("vendedor");
+        String admin = tokenOperador("admin");
+        String prefijo = "Consulta" + UUID.randomUUID().toString().substring(0, 8);
+        int categoria = sql.queryForObject("insert into categorias(nombre) values(?) returning id_categoria", Integer.class, prefijo);
+        int vacia = sql.queryForObject("insert into categorias(nombre) values(?) returning id_categoria", Integer.class, prefijo + " Vacia");
+        int marca = sql.queryForObject("insert into marcas(nombre) values(?) returning id_marca", Integer.class, prefijo);
+        int reservado = productoParaConsulta(prefijo + " Reservado", categoria, marca, 2, 1, "ACTIVO", true);
+        int bajo = productoParaConsulta(prefijo + " Bajo", categoria, null, 1, 2, "ACTIVO", false);
+        int igual = productoParaConsulta(prefijo + " Igual", categoria, null, 2, 2, "PAUSADO", false);
+        int superior = productoParaConsulta(prefijo + " Superior", null, null, 4, 2, "DISCONTINUADO", false);
+        int idPedido = confirmarParaGestion(cliente, productos.findById(reservado).orElseThrow(), "RETIRO_LOCAL", null);
+        em.flush();
+        assertEquals("ACTIVA", estadoReservaGestion(idPedido));
+        assertEquals(1, sql.queryForObject("select count(*) from movimientos_stock where id_producto=?", Integer.class, reservado));
+
+        String api = "/api/productos";
+        for (String token : new String[]{vendedor, admin}) {
+            mvc.perform(get(api).param("nombre", prefijo.toUpperCase()).header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
+            mvc.perform(get(api).param("nombre", prefijo.toLowerCase() + " reservado").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].idProducto").value(reservado))
+                    .andExpect(jsonPath("$[0].categoria").value(prefijo))
+                    .andExpect(jsonPath("$[0].marca").value(prefijo))
+                    .andExpect(jsonPath("$[0].precioVenta").value(20000))
+                    .andExpect(jsonPath("$[0].porcentajeDescuentoOferta").value(10))
+                    .andExpect(jsonPath("$[0].stockActual").value(0))
+                    .andExpect(jsonPath("$[0].stockMinimo").value(1))
+                    .andExpect(jsonPath("$[0].estadoStock").value("SIN_STOCK"));
+            for (String estado : new String[]{"ACTIVO", "PAUSADO", "DISCONTINUADO"}) {
+                mvc.perform(get(api).param("nombre", prefijo).param("estado", estado).header("Authorization", token))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(estado.equals("ACTIVO") ? 2 : 1))
+                        .andExpect(jsonPath("$[0].estado").value(estado));
+            }
+        }
+        for (int id : new int[]{bajo, igual, superior}) {
+            String estadoStock = id == bajo ? "BAJO_STOCK" : id == igual ? "LIMITE_MINIMO" : "DISPONIBLE";
+            mvc.perform(get(api).param("idProducto", String.valueOf(id)).header("Authorization", vendedor))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].estadoStock").value(estadoStock))
+                    .andExpect(jsonPath("$[0].marca").isEmpty());
+        }
+        mvc.perform(get(api).param("nombre", prefijo).param("idCategoria", String.valueOf(categoria))
+                        .param("estado", "ACTIVO").param("bajoStock", "true").header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get(api).param("idCategoria", String.valueOf(vacia)).header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(api).param("idMarca", String.valueOf(marca)).header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(api).param("idProducto", String.valueOf(Integer.MAX_VALUE)).header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        for (String id : new String[]{"-1", "0", "incorrecto", "2147483648"}) {
+            mvc.perform(get(api).param("idProducto", id).header("Authorization", vendedor))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/public/catalogo/productos/" + reservado)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockDisponible").value(0)).andExpect(jsonPath("$.disponible").value(false));
+        mvc.perform(get("/api/vendedor/ventas-locales/productos").param("idProducto", String.valueOf(reservado))
+                        .header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/vendedor/ventas-locales/productos").param("idProducto", String.valueOf(bajo))
+                        .header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].stockActual").value(1));
+
+        mvc.perform(get(api)).andExpect(status().isUnauthorized());
+        mvc.perform(get(api).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
+        mvc.perform(get(api).header("Authorization", cliente.token())).andExpect(status().isForbidden());
+        var vencido = new gestion_comercial.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(vencido, "jwtSecret",
+                contexto.getEnvironment().getRequiredProperty("app.jwt.secret"));
+        org.springframework.test.util.ReflectionTestUtils.setField(vencido, "jwtExpiration", -1000L);
+        var usuario = usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow();
+        mvc.perform(get(api).header("Authorization", "Bearer " + vencido.generateToken(usuario)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(api + "/" + bajo).header("Authorization", vendedor)
+                        .contentType("application/json").content("{\"precioVenta\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(api + "/" + bajo + "/pausar").header("Authorization", vendedor))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/stock/ajustes").header("Authorization", vendedor)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    private int productoParaConsulta(String nombre, Integer categoria, Integer marca, int stock, int minimo, String estado, boolean oferta) {
+        return sql.queryForObject("""
+                insert into productos(nombre,id_categoria,id_marca,precio_venta,stock_actual,stock_minimo,estado,
+                                      en_oferta,porcentaje_descuento_oferta)
+                values(?,?,?,20000,?,?,?,?,?) returning id_producto
+                """, Integer.class, nombre, categoria, marca, stock, minimo, estado, oferta, oferta ? 10 : null);
+    }
+
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,
                                  boolean envio, String tipoVenta) {
         Integer vendedor = tipoVenta.equals("LOCAL")
