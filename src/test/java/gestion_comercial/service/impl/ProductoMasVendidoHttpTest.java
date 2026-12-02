@@ -215,7 +215,9 @@ class ProductoMasVendidoHttpTest {
         c.setNombre(prefijo);
         c.setUsuario(comprador);
         clientes.saveAndFlush(c);
-        var medio = medios.saveAndFlush(new MedioPago(null, prefijo, true));
+        var medio = medios.findByActivoOrderByNombreAsc(true).stream()
+                .filter(m -> "Efectivo".equals(m.getNombre()))
+                .findFirst().orElseThrow();
         var clave = UUID.randomUUID();
         var body = """
                 {"claveConfirmacion":"%s","productos":[{"idProducto":%d,"cantidad":7}],
