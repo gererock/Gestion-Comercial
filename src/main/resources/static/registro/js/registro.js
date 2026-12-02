@@ -74,6 +74,11 @@
         );
 
 
+    const volverAlCheckout = new URLSearchParams(window.location.search).get('checkout') === '1';
+    if (volverAlCheckout) {
+        document.querySelector('a[href="/login/index.html"]').href = '/login/index.html?checkout=1';
+    }
+
     const NOMBRE_REGEX =
         /^[\p{L} ]+$/u;
 
@@ -328,6 +333,11 @@
             return false;
         }
 
+
+        if (new TextEncoder().encode(password).length > 72) {
+            mostrarError(passwordInput, passwordError, 'La contraseña no puede superar los 72 bytes.');
+            return false;
+        }
 
         limpiarError(
             passwordInput,
@@ -750,7 +760,8 @@
                     () => {
 
                         window.location.href =
-                            '/login/index.html?registro=exitoso';
+                            volverAlCheckout ? '/login/index.html?registro=exitoso&checkout=1'
+                                : '/login/index.html?registro=exitoso';
                     },
                     3000
                 );
