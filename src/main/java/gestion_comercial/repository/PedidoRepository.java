@@ -139,4 +139,6 @@ public interface PedidoRepository
 
                         @Param("estadosExcluidos") Collection<EstadoPedido> estadosExcluidos);
 
+        
+
 }

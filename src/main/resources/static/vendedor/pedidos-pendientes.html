@@ -1,30 +1,16 @@
 <!doctype html>
-
 <html lang="es">
 
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1"
-    >
+    <title>Pedidos pendientes | Todo Descartable</title>
 
-    <title>
-        Pedidos pendientes | Todo Descartable
-    </title>
-
-    <link
-        rel="stylesheet"
-        href="/css/pedidos-pendientes.css"
-    >
-
+    <link rel="stylesheet" href="/css/pedidos-pendientes.css">
 </head>
 
-
 <body>
-
 
 <header class="header">
 
@@ -32,30 +18,18 @@
 
         <div class="marca">
 
-            <div class="logo">
-                TD
-            </div>
+            <div class="logo">TD</div>
 
             <div>
-
-                <h1>
-                    Todo Descartable
-                </h1>
-
-                <p>
-                    Gestión de pedidos online
-                </p>
-
+                <h1>Todo Descartable</h1>
+                <p>Gestión de pedidos online</p>
             </div>
 
         </div>
 
-
         <div class="usuario">
 
-            <span id="nombreUsuario">
-                Usuario
-            </span>
+            <span id="nombreUsuario">Usuario</span>
 
             <button
                 id="btnCerrarSesion"
@@ -71,29 +45,21 @@
 
 </header>
 
-
 <main class="contenedor">
-
 
     <section class="titulo-pagina">
 
         <div>
 
-            <p class="ruta">
-                Pedidos / Pendientes
-            </p>
+            <p class="ruta">Pedidos / Pendientes</p>
 
-            <h2>
-                Pedidos online pendientes
-            </h2>
+            <h2>Pedidos online pendientes</h2>
 
             <p class="subtitulo">
-                Consultá las compras online que todavía
-                están pendientes de aprobación.
+                Consultá los pedidos online que todavía no fueron entregados ni cancelados.
             </p>
 
         </div>
-
 
         <button
             id="btnVolverPanel"
@@ -105,15 +71,110 @@
 
     </section>
 
+    <form id="filtrosForm" class="card filtros">
+
+        <div class="filtros-grid">
+
+            <div class="campo-filtro">
+
+                <label for="busqueda">Buscar pedido o cliente</label>
+
+                <input
+                    id="busqueda"
+                    type="search"
+                    placeholder="Número, nombre o razón social"
+                >
+
+            </div>
+
+            <div class="campo-filtro">
+
+                <label for="filtroEstado">Estado del pedido</label>
+
+                <select id="filtroEstado">
+
+                    <option value="">Todos los estados</option>
+                    <option value="PENDIENTE_APROBACION">Pendiente de aprobación</option>
+                    <option value="CONFIRMADO">Confirmado</option>
+                    <option value="EN_PREPARACION">En preparación</option>
+                    <option value="LISTO_PARA_RETIRAR">Listo para retirar</option>
+                    <option value="LISTO_PARA_ENVIAR">Listo para enviar</option>
+                    <option value="ENVIADO">Enviado</option>
+                    <option value="ENTREGADO">Entregado</option>
+                    <option value="CANCELADO">Cancelado</option>
+
+                </select>
+
+            </div>
+
+            <div class="campo-filtro">
+
+                <label for="filtroEntrega">Modalidad de entrega</label>
+
+                <select id="filtroEntrega">
+
+                    <option value="">Todas las modalidades</option>
+                    <option value="RETIRO_LOCAL">Retiro en local</option>
+                    <option value="ENVIO">Envío</option>
+
+                </select>
+
+            </div>
+
+            <div class="campo-filtro">
+
+                <label for="filtroPago">Estado de pago</label>
+
+                <select id="filtroPago">
+
+                    <option value="">Todos los estados</option>
+                    <option value="PENDIENTE">Pendiente</option>
+                    <option value="PAGADO">Pagado</option>
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <div class="filtros-acciones">
+
+            <button
+                id="btnBuscar"
+                class="btn btn-primary"
+                type="submit"
+            >
+                Buscar
+            </button>
+
+            <button
+                id="btnLimpiarFiltros"
+                class="btn btn-light"
+                type="button"
+            >
+                Limpiar filtros
+            </button>
+
+            <button
+                id="btnActualizar"
+                class="btn btn-outline"
+                type="button"
+            >
+                Actualizar
+            </button>
+
+        </div>
+
+    </form>
+
+    <p id="contadorPedidos" class="contador-pedidos"></p>
 
     <div
         id="mensaje"
         class="mensaje oculto"
         role="alert"
         aria-live="polite"
-    >
-    </div>
-
+    ></div>
 
     <section
         id="cargando"
@@ -122,44 +183,30 @@
 
         <div class="spinner"></div>
 
-        <p>
-            Cargando pedidos pendientes...
-        </p>
+        <p>Cargando pedidos pendientes...</p>
 
     </section>
-
 
     <section
         id="sinPedidos"
         class="card estado-contenedor oculto"
     >
 
-        <h3>
-            No hay pedidos pendientes
-        </h3>
+        <h3>No se encontraron pedidos</h3>
 
-        <p>
-            En este momento no existen pedidos online
-            pendientes de aprobación.
-        </p>
+        <p>No existen pedidos que coincidan con los filtros seleccionados.</p>
 
     </section>
-
 
     <section
         id="contenedorPedidos"
         class="pedidos-grid oculto"
-    >
-    </section>
-
+    ></section>
 
 </main>
-
 
 <script src="/js/auth.js"></script>
 <script src="/js/pedidos-pendientes.js"></script>
 
-
 </body>
-
 </html>
