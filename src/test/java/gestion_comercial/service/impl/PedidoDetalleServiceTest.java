@@ -5,6 +5,8 @@ import gestion_comercial.entity.Cliente;
 import gestion_comercial.entity.DetallePedido;
 import gestion_comercial.entity.EstadoPago;
 import gestion_comercial.entity.EstadoPedido;
+import gestion_comercial.entity.EstadoReservaStock;
+import gestion_comercial.entity.ReservaStock;
 import gestion_comercial.entity.LocalidadEnvio;
 import gestion_comercial.entity.MedioEntrega;
 import gestion_comercial.entity.MedioPago;
@@ -14,6 +16,7 @@ import gestion_comercial.entity.TipoVenta;
 import gestion_comercial.exception.PedidoNoEncontradoException;
 import gestion_comercial.repository.DetallePedidoRepository;
 import gestion_comercial.repository.PedidoRepository;
+import gestion_comercial.repository.ReservaStockRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,13 +48,17 @@ class PedidoDetalleServiceTest {
     @Mock
     private DetallePedidoRepository detallePedidoRepository;
 
+    @Mock
+    private ReservaStockRepository reservaStockRepository;
+
     private PedidoDetalleService pedidoDetalleService;
 
     @BeforeEach
     void setUp() {
         pedidoDetalleService = new PedidoDetalleService(
                 pedidoRepository,
-                detallePedidoRepository
+                detallePedidoRepository,
+                reservaStockRepository
         );
     }
 
@@ -132,6 +139,32 @@ class PedidoDetalleServiceTest {
                 pedidoDetalleService.buscarDetalle(25);
 
         assertTrue(resultado.productos().getFirst().stockSuficiente());
+    }
+
+
+    @ParameterizedTest
+    @EnumSource(EstadoReservaStock.class)
+    void soloLaReservaActivaCubreLasUnidadesDelPedido(EstadoReservaStock estado) {
+        Pedido pedido = crearPedido();
+        DetallePedido detalle = crearDetalle(pedido, 4, 0);
+        detalle.setIdDetallePedido(7);
+        var reserva = new ReservaStock();
+        reserva.setDetallePedido(detalle);
+        reserva.setCantidad(4);
+        reserva.setEstado(estado);
+
+        when(pedidoRepository.findByIdPedidoAndTipoVentaAndClienteIsNotNull(25, TipoVenta.ONLINE))
+                .thenReturn(Optional.of(pedido));
+        when(detallePedidoRepository.findByPedido_IdPedidoOrderByIdDetallePedidoAsc(25))
+                .thenReturn(List.of(detalle));
+        when(reservaStockRepository.findByDetallePedido_Pedido_IdPedido(25))
+                .thenReturn(List.of(reserva));
+
+        var producto = pedidoDetalleService.buscarDetalle(25).productos().getFirst();
+        assertEquals(0, producto.stockDisponible());
+        assertEquals(4, producto.cantidadReserva());
+        assertEquals(estado, producto.estadoReserva());
+        assertEquals(estado == EstadoReservaStock.ACTIVA, producto.stockSuficiente());
     }
 
     @Test

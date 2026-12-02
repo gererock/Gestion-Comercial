@@ -238,6 +238,94 @@ class CheckoutFlujoPostgresTest {
         }
     }
 
+
+    @Test
+    void consultaVendedorSeparaPendientesYLeeImportesYReservasPersistidos() throws Exception {
+        Comprador comprador = registrarYEntrar();
+        var fecha = java.time.LocalDateTime.of(2025, 5, 10, 10, 0);
+        String[] estados = {"PENDIENTE_APROBACION", "CONFIRMADO", "EN_PREPARACION", "LISTO_PARA_RETIRAR",
+                "LISTO_PARA_ENVIAR", "ENVIADO", "ENTREGADO", "CANCELADO"};
+        var ids = new java.util.ArrayList<Integer>();
+        for (String estado : estados) {
+            ids.add(pedidoDeConsulta(comprador, estado, fecha, true, "ONLINE"));
+        }
+        int pendiente = ids.getFirst();
+        int local = pedidoDeConsulta(comprador, "ENTREGADO", fecha, false, "LOCAL");
+        var pr = producto(EstadoProducto.ACTIVO, true, false);
+        int linea = sql.queryForObject("""
+                insert into detalle_pedido(id_pedido,id_producto,cantidad,precio_unitario,descuento_aplicado,subtotal)
+                values(?,?,2,100,20,180) returning id_detalle_pedido
+                """, Integer.class, pendiente, pr.getIdProducto());
+        sql.update("insert into reservas_stock(id_detalle_pedido,cantidad,estado) values(?,2,'ACTIVA')", linea);
+        sql.update("update pedidos set descuento_mayorista=10, descuento_cliente=5, total=165 where id_pedido=?", pendiente);
+        pr.setPrecioVenta(new BigDecimal("123456"));
+        pr.setStockActual(0);
+        productos.saveAndFlush(pr);
+
+        String ruta = "/api/vendedor/pedidos";
+        String filtro = sql.queryForObject("select numero_pedido from pedidos where id_pedido=?", String.class, pendiente);
+        String vendedor = "Bearer " + jwt.generateToken(usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow());
+        String admin = "Bearer " + jwt.generateToken(usuarios.findByEmailIgnoreCase("admin@gestion.local").orElseThrow());
+
+        for (String token : new String[]{vendedor, admin}) {
+
+            var bandeja = json.readTree(mvc.perform(get(ruta + "/pendientes").header("Authorization", token))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            var idsVisibles = new java.util.HashSet<Integer>();
+            bandeja.forEach(item -> {
+                assertEquals("PENDIENTE_APROBACION", item.path("estadoPedido").asText());
+                idsVisibles.add(item.path("idPedido").asInt());
+            });
+            assertTrue(idsVisibles.contains(pendiente));
+            assertFalse(idsVisibles.contains(local));
+            assertTrue(ids.stream().skip(1).noneMatch(idsVisibles::contains));
+
+            mvc.perform(get(ruta + "/pendientes").param("busqueda", filtro).header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].idPedido").value(pendiente))
+                    .andExpect(jsonPath("$[0].estadoPedido").value("PENDIENTE_APROBACION"));
+            mvc.perform(get(ruta + "/pendientes").param("busqueda", "Pedido sin coincidencias " + UUID.randomUUID())
+                            .header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(get(ruta + "/pendientes").param("estadoPedido", "CANCELADO").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(get(ruta + "/pendientes").param("estadoPedido", "ENTREGADO").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            for (int i = 0; i < ids.size(); i++) {
+                mvc.perform(get(ruta + "/" + ids.get(i)).header("Authorization", token))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.estadoPedido").value(estados[i]));
+            }
+            for (int id : new int[]{local, Integer.MAX_VALUE}) {
+                mvc.perform(get(ruta + "/" + id).header("Authorization", token)).andExpect(status().isNotFound());
+            }
+        }
+
+        mvc.perform(get(ruta + "/" + pendiente).header("Authorization", vendedor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.direccionEnvio").value("Domicilio historico 123"))
+                .andExpect(jsonPath("$.total").value(165)).andExpect(jsonPath("$.descuentoOferta").value(20))
+                .andExpect(jsonPath("$.descuentoMayorista").value(10)).andExpect(jsonPath("$.descuentoCliente").value(5))
+                .andExpect(jsonPath("$.productos[0].cantidad").value(2))
+                .andExpect(jsonPath("$.productos[0].precioUnitario").value(100))
+                .andExpect(jsonPath("$.productos[0].subtotal").value(180))
+                .andExpect(jsonPath("$.productos[0].stockDisponible").value(0))
+                .andExpect(jsonPath("$.productos[0].cantidadReserva").value(2))
+                .andExpect(jsonPath("$.productos[0].estadoReserva").value("ACTIVA"))
+                .andExpect(jsonPath("$.productos[0].stockSuficiente").value(true));
+
+        var vencido = new gestion_comercial.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(vencido, "jwtSecret",
+                contexto.getEnvironment().getRequiredProperty("app.jwt.secret"));
+        org.springframework.test.util.ReflectionTestUtils.setField(vencido, "jwtExpiration", -1000L);
+        var usuarioVendedor = usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow();
+        for (String path : new String[]{ruta + "/pendientes", ruta + "/" + pendiente}) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", "Bearer " + vencido.generateToken(usuarioVendedor)))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization", comprador.token())).andExpect(status().isForbidden());
+        }
+    }
+
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,
                                  boolean envio, String tipoVenta) {
         Integer vendedor = tipoVenta.equals("LOCAL")

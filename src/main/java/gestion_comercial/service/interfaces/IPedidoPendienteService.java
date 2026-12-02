@@ -15,6 +15,4 @@ public interface IPedidoPendienteService {
             MedioEntrega medioEntrega,
             EstadoPago estadoPago
     );
-
-    PedidoPendienteResponse buscarPendiente(Integer idPedido);
 }
