@@ -40,6 +40,7 @@ class CheckoutFlujoPostgresTest {
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate sql;
+    @Autowired jakarta.persistence.EntityManager em;
     @Autowired org.springframework.context.ApplicationContext contexto;
     @Autowired gestion_comercial.security.JwtService jwt;
 
@@ -324,6 +325,162 @@ class CheckoutFlujoPostgresTest {
                     .andExpect(status().isUnauthorized());
             mvc.perform(get(path).header("Authorization", comprador.token())).andExpect(status().isForbidden());
         }
+    }
+
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"RETIRO_LOCAL", "ENVIO"})
+    void cicloVendedorConsumeReservaSinDescontarDosVecesYGestionaPago(String entrega) throws Exception {
+        var comprador = registrarYEntrar();
+        boolean envio = entrega.equals("ENVIO");
+        Producto producto = producto(EstadoProducto.ACTIVO, true, false);
+        producto.setStockActual(2);
+        productos.saveAndFlush(producto);
+        int id = confirmarParaGestion(comprador, producto, entrega, envio ? direccion(comprador) : null);
+        String vendedor = tokenOperador("vendedor");
+        String admin = tokenOperador("admin");
+        String ruta = "/api/vendedor/pedidos/" + id;
+
+        mvc.perform(patch(ruta + "/aprobar")).andExpect(status().isUnauthorized());
+        mvc.perform(patch(ruta + "/aprobar").header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
+        mvc.perform(patch(ruta + "/aprobar").header("Authorization", comprador.token())).andExpect(status().isForbidden());
+        var expirado = new gestion_comercial.security.JwtService();
+        org.springframework.test.util.ReflectionTestUtils.setField(expirado, "jwtSecret",
+                contexto.getEnvironment().getRequiredProperty("app.jwt.secret"));
+        org.springframework.test.util.ReflectionTestUtils.setField(expirado, "jwtExpiration", -1000L);
+        var operador = usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow();
+        mvc.perform(patch(ruta + "/aprobar").header("Authorization", "Bearer " + expirado.generateToken(operador)))
+                .andExpect(status().isUnauthorized());
+        cambiar(ruta + "/estado", vendedor, "{\"estadoPedido\":\"CONFIRMADO\"}", 409);
+        cambiar(ruta + "/aprobar", vendedor, null, 200)
+                .andExpect(jsonPath("$.estadoPedido").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.fechaActualizacion").isNotEmpty());
+        cambiar(ruta + "/aprobar", admin, null, 409);
+        cambiar(ruta + "/cancelar", admin, null, 409);
+        assertEquals("ACTIVA", estadoReservaGestion(id));
+        verificarMisPedidos(comprador, id, "CONFIRMADO", "PENDIENTE");
+
+        String[] pasos = envio ? new String[]{"EN_PREPARACION", "LISTO_PARA_ENVIAR", "ENVIADO", "ENTREGADO"}
+                : new String[]{"EN_PREPARACION", "LISTO_PARA_RETIRAR", "ENTREGADO"};
+        cambiar(ruta + "/estado", comprador.token(), "{\"estadoPedido\":\"EN_PREPARACION\"}", 403);
+        cambiar(ruta + "/estado", vendedor, "{\"estadoPedido\":\"ENTREGADO\"}", 409);
+        for (String paso : pasos) {
+            var cuerpo = "{\"estadoPedido\":\"" + paso + "\"}";
+            cambiar(ruta + "/estado", vendedor, cuerpo, 200).andExpect(jsonPath("$.estadoPedido").value(paso));
+            cambiar(ruta + "/estado", vendedor, cuerpo, 409);
+            if (paso.equals("EN_PREPARACION")) {
+                cambiar(ruta + "/estado", vendedor,
+                        "{\"estadoPedido\":\"" + (envio ? "LISTO_PARA_RETIRAR" : "LISTO_PARA_ENVIAR") + "\"}", 409);
+            }
+            verificarMisPedidos(comprador, id, paso, "PENDIENTE");
+        }
+        cambiar(ruta + "/cancelar", vendedor, null, 409);
+        em.flush();
+        assertEquals("CONSUMIDA", estadoReservaGestion(id));
+        assertNotNull(sql.queryForObject("select r.fecha_cierre from reservas_stock r join detalle_pedido d "
+                + "using(id_detalle_pedido) where d.id_pedido=?", java.sql.Timestamp.class, id));
+        assertEquals(0, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, producto.getIdProducto()));
+        assertEquals(1, sql.queryForObject("select count(*) from movimientos_stock where id_producto=?", Integer.class, producto.getIdProducto()));
+
+        cambiar(ruta + "/pago", comprador.token(), "{\"estadoPago\":\"PAGADO\"}", 403);
+        cambiar(ruta + "/pago", admin, "{}", 400);
+        cambiar(ruta + "/pago", admin, "{\"estadoPago\":\"INVALIDO\"}", 400);
+        cambiar(ruta + "/pago", admin, "{\"estadoPago\":\"PENDIENTE\",\"descripcionPago\":\"  Pago   en revision  \"}", 200)
+                .andExpect(jsonPath("$.descripcionPago").value("Pago en revision"));
+        cambiar(ruta + "/pago", admin, "{\"estadoPago\":\"PAGADO\"}", 200)
+                .andExpect(jsonPath("$.estadoPago").value("PAGADO"))
+                .andExpect(jsonPath("$.descripcionPago").isEmpty())
+                .andExpect(jsonPath("$.medioPago").value(envio ? "Transferencia" : "Efectivo"));
+        em.flush();
+        var fecha = sql.queryForObject("select fecha_actualizacion from pedidos where id_pedido=?", java.sql.Timestamp.class, id);
+        cambiar(ruta + "/pago", admin, "{\"estadoPago\":\"PAGADO\"}", 200);
+        em.flush();
+        assertEquals(fecha, sql.queryForObject("select fecha_actualizacion from pedidos where id_pedido=?", java.sql.Timestamp.class, id));
+        verificarMisPedidos(comprador, id, "ENTREGADO", "PAGADO");
+        cambiar(ruta + "/pago", vendedor, "{\"estadoPago\":\"PENDIENTE\"}", 200);
+        verificarMisPedidos(comprador, id, "ENTREGADO", "PENDIENTE");
+    }
+
+    @Test
+    void decisionCompletaSoloLaReservaFaltanteYRechazaPedidosFueraDelFlujo() throws Exception {
+        var comprador = registrarYEntrar();
+        String operador = tokenOperador("vendedor");
+        Producto producto = producto(EstadoProducto.ACTIVO, true, false);
+        int id = confirmarParaGestion(comprador, producto, "RETIRO_LOCAL", null);
+        String ruta = "/api/vendedor/pedidos/" + id;
+        sql.update("update reservas_stock set cantidad=1 where id_detalle_pedido in "
+                + "(select id_detalle_pedido from detalle_pedido where id_pedido=?)", id);
+        sql.update("update productos set stock_actual=0 where id_producto=?", producto.getIdProducto());
+        em.clear();
+        cambiar(ruta + "/aprobar", operador, null, 409);
+        assertEquals("PENDIENTE_APROBACION", sql.queryForObject("select estado_pedido from pedidos where id_pedido=?", String.class, id));
+        sql.update("update productos set stock_actual=1 where id_producto=?", producto.getIdProducto());
+        em.clear();
+        cambiar(ruta + "/aprobar", operador, null, 200);
+        em.flush();
+        assertEquals(0, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, producto.getIdProducto()));
+        assertEquals(2, sql.queryForObject("select r.cantidad from reservas_stock r join detalle_pedido d "
+                + "using(id_detalle_pedido) where d.id_pedido=?", Integer.class, id));
+        assertEquals(1, sql.queryForObject("select cantidad from movimientos_stock where id_producto=? "
+                + "order by id_movimiento_stock desc limit 1", Integer.class, producto.getIdProducto()));
+
+        for (EstadoProducto estado : new EstadoProducto[]{EstadoProducto.PAUSADO, EstadoProducto.DISCONTINUADO}) {
+            Producto otro = producto(EstadoProducto.ACTIVO, true, false);
+            int cancelable = confirmarParaGestion(comprador, otro, "RETIRO_LOCAL", null);
+            otro.setEstado(estado);
+            productos.saveAndFlush(otro);
+            String url = "/api/vendedor/pedidos/" + cancelable;
+            cambiar(url + "/aprobar", operador, null, 409);
+            cambiar(url + "/cancelar", operador, null, 200).andExpect(jsonPath("$.estadoPedido").value("CANCELADO"));
+            cambiar(url + "/cancelar", operador, null, 409);
+            cambiar(url + "/aprobar", operador, null, 409);
+            cambiar(url + "/estado", operador, "{\"estadoPedido\":\"ENTREGADO\"}", 409);
+            cambiar(url + "/pago", operador, "{\"estadoPago\":\"PAGADO\"}", 409);
+            em.flush();
+            assertEquals("LIBERADA", estadoReservaGestion(cancelable));
+            assertEquals(5, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, otro.getIdProducto()));
+            assertEquals(1, sql.queryForObject("select count(*) from movimientos_stock where id_producto=? and tipo_movimiento='LIBERACION_RESERVA'",
+                    Integer.class, otro.getIdProducto()));
+            verificarMisPedidos(comprador, cancelable, "CANCELADO", "PENDIENTE");
+        }
+
+        int local = pedidoDeConsulta(comprador, "ENTREGADO", java.time.LocalDateTime.now(), false, "LOCAL");
+        String inexistente = "/api/vendedor/pedidos/" + Integer.MAX_VALUE;
+        for (String accion : new String[]{"/aprobar", "/cancelar", "/estado", "/pago"}) {
+            String body = accion.equals("/estado") ? "{\"estadoPedido\":\"ENTREGADO\"}"
+                    : accion.equals("/pago") ? "{\"estadoPago\":\"PAGADO\"}" : null;
+            cambiar("/api/vendedor/pedidos/" + local + accion, operador, body, 409);
+            cambiar(inexistente + accion, operador, body, 404);
+        }
+    }
+
+    private int confirmarParaGestion(Comprador comprador, Producto producto, String entrega, Integer direccion) throws Exception {
+        return json.readTree(mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json")
+                        .content(cuerpo(producto.getIdProducto(), 2, medio(entrega.equals("ENVIO") ? "Transferencia" : "Efectivo"),
+                                entrega, direccion, UUID.randomUUID())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("idPedido").asInt();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions cambiar(String ruta, String token, String datos, int codigo) throws Exception {
+        var request = patch(ruta).header("Authorization", token);
+        if (datos != null) request.contentType("application/json").content(datos);
+        return mvc.perform(request).andExpect(status().is(codigo));
+    }
+
+    private String tokenOperador(String nombre) {
+        return "Bearer " + jwt.generateToken(usuarios.findByEmailIgnoreCase(nombre + "@gestion.local").orElseThrow());
+    }
+
+    private String estadoReservaGestion(int id) {
+        return sql.queryForObject("select r.estado from reservas_stock r join detalle_pedido d using(id_detalle_pedido) "
+                + "where d.id_pedido=?", String.class, id);
+    }
+
+    private void verificarMisPedidos(Comprador comprador, int id, String estado, String pago) throws Exception {
+        mvc.perform(get("/api/cliente/pedidos/" + id).header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estadoPedido").value(estado))
+                .andExpect(jsonPath("$.estadoPago").value(pago));
     }
 
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,

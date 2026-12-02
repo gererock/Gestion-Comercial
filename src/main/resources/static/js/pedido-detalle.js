@@ -62,6 +62,7 @@
             }
 
             mostrarPedido(await response.json());
+            return true;
         } catch (error) {
             mostrarError(error.message || 'No se pudo consultar el pedido.');
         } finally {
@@ -78,6 +79,7 @@
         texto('estadoPedido', formatearTexto(pedido.estadoPedido));
         texto('estadoPago', formatearTexto(pedido.estadoPago));
         texto('medioPago', pedido.medioPago || '-');
+        document.getElementById('gestionarPago').href = '/vendedor/estado-pago-pedido.html?idPedido=' + pedido.idPedido;
         texto('medioEntrega', formatearTexto(pedido.medioEntrega));
 
         mostrarCliente(pedido.cliente || {});
@@ -156,39 +158,7 @@
             return;
         }
 
-        bloquearAcciones(true);
-        ocultarMensaje();
-
-        try {
-            const response = await Auth.fetchAutenticado(
-                `${API}/${idPedidoActual}/${accion}`,
-                { method: 'PATCH' }
-            );
-
-            if (!response) {
-                return;
-            }
-            if (!response.ok) {
-                throw new Error(await obtenerMensajeError(response));
-            }
-
-            const resultado = await response.json();
-            pedidoActual.estadoPedido = resultado.estadoPedido;
-            pedidoActual.fechaActualizacion = resultado.fechaActualizacion;
-            texto('estadoPedido', formatearTexto(resultado.estadoPedido));
-            texto(
-                'fechaActualizacion',
-                `Actualizado: ${formatearFecha(resultado.fechaActualizacion)}`
-            );
-            configurarAcciones(pedidoActual);
-            mostrarExito(resultado.mensaje);
-        } catch (error) {
-            mostrarMensajeError(
-                error.message || `No se pudo ${verbo} el pedido.`
-            );
-        } finally {
-            bloquearAcciones(false);
-        }
+        await aplicarCambio(accion, undefined, 'No se pudo ' + verbo + ' el pedido.');
     }
 
     async function actualizarEstado() {
@@ -197,41 +167,29 @@
             mostrarMensajeError('No hay un nuevo estado permitido para este pedido.');
             return;
         }
+        await aplicarCambio('estado', { estadoPedido }, 'No se pudo actualizar el estado del pedido.');
+    }
 
+    async function aplicarCambio(accion, datos, errorGenerico) {
         bloquearAcciones(true);
         ocultarMensaje();
-
         try {
-            const response = await Auth.fetchAutenticado(
-                `${API}/${idPedidoActual}/estado`,
-                {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ estadoPedido })
-                }
-            );
-
-            if (!response) {
-                return;
+            const opciones = { method: 'PATCH' };
+            if (datos) {
+                opciones.headers = { 'Content-Type': 'application/json' };
+                opciones.body = JSON.stringify(datos);
             }
-            if (!response.ok) {
-                throw new Error(await obtenerMensajeError(response));
-            }
+            const response = await Auth.fetchAutenticado(API + '/' + idPedidoActual + '/' + accion, opciones);
+            if (!response) return;
+            if (!response.ok) throw new Error(await obtenerMensajeError(response));
 
             const resultado = await response.json();
             pedidoActual.estadoPedido = resultado.estadoPedido;
-            pedidoActual.fechaActualizacion = resultado.fechaActualizacion;
             texto('estadoPedido', formatearTexto(resultado.estadoPedido));
-            texto(
-                'fechaActualizacion',
-                `Actualizado: ${formatearFecha(resultado.fechaActualizacion)}`
-            );
             configurarAcciones(pedidoActual);
-            mostrarExito(resultado.mensaje);
+            if (await cargarPedido(idPedidoActual)) mostrarExito(resultado.mensaje);
         } catch (error) {
-            mostrarMensajeError(
-                error.message || 'No se pudo actualizar el estado del pedido.'
-            );
+            mostrarMensajeError(error.message || errorGenerico);
         } finally {
             bloquearAcciones(false);
         }

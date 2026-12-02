@@ -3,12 +3,14 @@ package gestion_comercial.service.impl;
 import gestion_comercial.dto.request.ActualizarEstadoPedidoRequest;
 import gestion_comercial.dto.response.PedidoEstadoResponse;
 import gestion_comercial.entity.EstadoPedido;
+import gestion_comercial.entity.EstadoReservaStock;
 import gestion_comercial.entity.MedioEntrega;
 import gestion_comercial.entity.Pedido;
 import gestion_comercial.entity.TipoVenta;
 import gestion_comercial.exception.EstadoPedidoInvalidoException;
 import gestion_comercial.exception.PedidoNoEncontradoException;
 import gestion_comercial.repository.PedidoRepository;
+import gestion_comercial.repository.ReservaStockRepository;
 import gestion_comercial.service.interfaces.IPedidoEstadoService;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.time.LocalDateTime;
 public class PedidoEstadoService implements IPedidoEstadoService {
 
     private final PedidoRepository pedidoRepository;
+    private final ReservaStockRepository reservaStockRepository;
 
     @Override
     @Transactional
@@ -50,6 +53,14 @@ public class PedidoEstadoService implements IPedidoEstadoService {
         }
 
         LocalDateTime ahora = LocalDateTime.now();
+        if (nuevoEstado == EstadoPedido.ENTREGADO) {
+            reservaStockRepository.findByDetallePedido_Pedido_IdPedido(idPedido).stream()
+                    .filter(reserva -> reserva.getEstado() == EstadoReservaStock.ACTIVA)
+                    .forEach(reserva -> {
+                        reserva.setEstado(EstadoReservaStock.CONSUMIDA);
+                        reserva.setFechaCierre(ahora);
+                    });
+        }
         pedido.setEstadoPedido(nuevoEstado);
         pedido.setFechaActualizacion(ahora);
         pedidoRepository.save(pedido);

@@ -731,8 +731,9 @@
         }
 
 
-        estadoPago.value =
-            pedidoActual.estadoPago;
+        const cancelado = pedidoActual.estadoPedido === 'CANCELADO';
+        estadoPago.querySelector('[value="PAGADO"]').disabled = cancelado;
+        estadoPago.value = cancelado ? 'PENDIENTE' : pedidoActual.estadoPago;
 
 
         descripcionPago.value =
