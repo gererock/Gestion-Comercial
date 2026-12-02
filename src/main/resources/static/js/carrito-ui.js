@@ -518,7 +518,7 @@
 
 
         if (
-            item.tipoDescuento
+            item.enOferta
         ) {
 
             const descuento =
@@ -532,9 +532,7 @@
 
 
             descuento.textContent =
-                obtenerTextoDescuento(
-                    item
-                );
+                'Oferta aplicada';
 
 
             info.appendChild(
@@ -570,38 +568,6 @@
 
 
         return article;
-    }
-
-
-    // =========================================
-    // DESCUENTO
-    // =========================================
-
-    function obtenerTextoDescuento(
-        item
-    ) {
-
-        if (
-            item.tipoDescuento
-            ===
-            'OFERTA'
-        ) {
-
-            return 'Oferta aplicada';
-        }
-
-
-        if (
-            item.tipoDescuento
-            ===
-            'MAYORISTA'
-        ) {
-
-            return 'Descuento mayorista aplicado';
-        }
-
-
-        return '';
     }
 
 

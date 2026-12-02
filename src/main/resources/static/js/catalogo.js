@@ -69,21 +69,9 @@
         );
 
 
-    const brandSelect =
-        document.getElementById(
-            'catalog-brand'
-        );
-
-
     const categoryWrapper =
         document.getElementById(
             'catalog-category-wrapper'
-        );
-
-
-    const brandWrapper =
-        document.getElementById(
-            'catalog-brand-wrapper'
         );
 
 
@@ -200,18 +188,6 @@
             );
         }
 
-
-        if (
-            brandSelect
-        ) {
-
-            brandSelect.addEventListener(
-                'change',
-                ejecutarBusqueda
-            );
-        }
-
-
         if (
             clearFiltersButton
         ) {
@@ -299,25 +275,10 @@
                 'Todas las categorías'
             );
 
-
-            cargarOpcionesSelect(
-                brandSelect,
-                filtros.marcas,
-                'Todas las marcas'
-            );
-
-
             actualizarVisibilidadFiltro(
                 categoryWrapper,
                 filtros.categorias
             );
-
-
-            actualizarVisibilidadFiltro(
-                brandWrapper,
-                filtros.marcas
-            );
-
 
         } catch (error) {
 
@@ -335,14 +296,6 @@
                     true;
             }
 
-
-            if (
-                brandWrapper
-            ) {
-
-                brandWrapper.hidden =
-                    true;
-            }
         }
 
     }
@@ -619,13 +572,6 @@
                 ? categorySelect.value
                 : '';
 
-
-        const idMarca =
-            brandSelect
-                ? brandSelect.value
-                : '';
-
-
         if (
             nombre !== ''
         ) {
@@ -646,18 +592,6 @@
                 idCategoria
             );
         }
-
-
-        if (
-            idMarca !== ''
-        ) {
-
-            parametros.set(
-                'idMarca',
-                idMarca
-            );
-        }
-
 
         const query =
             parametros.toString();
@@ -692,16 +626,6 @@
             categorySelect.value =
                 '';
         }
-
-
-        if (
-            brandSelect
-        ) {
-
-            brandSelect.value =
-                '';
-        }
-
 
         ocultarErrorFiltro();
 
@@ -785,18 +709,7 @@
                 ? categorySelect.value
                 : '';
 
-
-        const marca =
-            brandSelect
-                ? brandSelect.value
-                : '';
-
-
-        return nombre !== ''
-                ||
-                categoria !== ''
-                ||
-                marca !== '';
+        return nombre !== '' || categoria !== '';
 
     }
 
@@ -830,91 +743,10 @@
         item
     ) {
 
-        const esProducto =
-            item.tipo === 'PRODUCTO'
-            &&
-            item.idProducto != null;
-
-
-        const esGrupo =
-            item.tipo === 'GRUPO'
-            &&
-            item.idGrupoCatalogo != null;
-
-
-        const esNavegable =
-            esProducto
-            ||
-            esGrupo;
-
-
-        const card =
-            document.createElement(
-                esNavegable
-                    ? 'a'
-                    : 'article'
-            );
-
-
-        card.className =
-            'product-card';
-
-
-        if (
-            esNavegable
-        ) {
-
-            card.classList.add(
-                'product-card--link'
-            );
-        }
-
-
-        if (
-            esProducto
-        ) {
-
-            card.href =
-                `/catalogo/producto.html?id=${
-                    encodeURIComponent(
-                        item.idProducto
-                    )
-                }`;
-
-
-            card.setAttribute(
-                'aria-label',
-                `Ver detalle de ${
-                    item.nombre
-                    ||
-                    'producto'
-                }`
-            );
-        }
-
-
-        if (
-            esGrupo
-        ) {
-
-            card.href =
-                `/catalogo/producto.html?grupo=${
-                    encodeURIComponent(
-                        item.idGrupoCatalogo
-                    )
-                }`;
-
-
-            card.setAttribute(
-                'aria-label',
-                `Ver opciones de ${
-                    item.nombre
-                    ||
-                    'grupo'
-                }`
-            );
-        }
-
+        const card = document.createElement('a');
+        card.className = 'product-card product-card--link';
+        card.href = '/catalogo/producto.html?id=' + encodeURIComponent(item.idProducto);
+        card.setAttribute('aria-label', 'Ver detalle de ' + (item.nombre || 'producto'));
 
         const imageContainer =
             document.createElement(
@@ -952,20 +784,6 @@
                 )
             );
         }
-
-
-        if (
-            item.tipo === 'GRUPO'
-        ) {
-
-            badges.appendChild(
-                crearBadge(
-                    'Opciones',
-                    'product-card__badge--group'
-                )
-            );
-        }
-
 
         imageContainer.appendChild(
             badges
@@ -1007,12 +825,7 @@
             'product-card__type';
 
 
-        type.textContent =
-            item.tipo === 'GRUPO'
-                ? textoOpciones(
-                    item.cantidadOpciones
-                )
-                : 'Producto';
+        type.textContent = 'Producto';
 
 
         const productName =
@@ -1041,10 +854,7 @@
             'product-card__price';
 
 
-        productPrice.textContent =
-            crearTextoPrecio(
-                item
-            );
+        productPrice.textContent = formatearPrecio(item.precio);
 
 
         const availability =
@@ -1271,23 +1081,6 @@
     // PRECIOS
     // =========================================
 
-    function crearTextoPrecio(
-        item
-    ) {
-
-        const precio =
-            formatearPrecio(
-                item.precio
-            );
-
-
-        return item.precioDesde
-            ? `Desde ${precio}`
-            : precio;
-
-    }
-
-
     function formatearPrecio(
         valor
     ) {
@@ -1329,49 +1122,6 @@
 
     }
 
-
-    // =========================================
-    // OPCIONES
-    // =========================================
-
-    function textoOpciones(
-        cantidad
-    ) {
-
-        const numero =
-            Number(
-                cantidad
-            );
-
-
-        if (
-            numero === 1
-        ) {
-
-            return '1 opción';
-        }
-
-
-        if (
-            Number.isFinite(
-                numero
-            )
-            &&
-            numero > 1
-        ) {
-
-            return `${numero} opciones`;
-        }
-
-
-        return 'Opciones disponibles';
-
-    }
-
-
-    // =========================================
-    // ESTADOS
-    // =========================================
 
     function ocultarEstados() {
 

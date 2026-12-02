@@ -26,7 +26,7 @@ public final class PrecioPedidoCalculator {
         BigDecimal oferta = BigDecimal.ZERO;
         BigDecimal mayorista = BigDecimal.ZERO;
 
-        // La oferta tiene prioridad, igual que en el carrito.
+        // En la venta local, la oferta tiene prioridad sobre el descuento mayorista.
         if (Boolean.TRUE.equals(producto.getEnOferta())) {
 
             oferta = descuento(bruto, producto.getPorcentajeDescuentoOferta());
@@ -53,7 +53,31 @@ public final class PrecioPedidoCalculator {
         );
     }
 
-    /** Descuento global sobre el neto de productos, con la política del checkout online. */
+    static BigDecimal precioOfertaOnline(Producto producto) {
+        BigDecimal porcentaje = producto.getPorcentajeDescuentoOferta();
+        if (!Boolean.TRUE.equals(producto.getEnOferta()) || porcentaje == null) {
+            return null;
+        }
+        validarPorcentajeDescuento(porcentaje);
+        return producto.getPrecioVenta().multiply(CIEN.subtract(porcentaje))
+                .divide(CIEN, 2, RoundingMode.HALF_UP);
+    }
+
+    static Linea calcularLineaOnline(Producto producto, int cantidad) {
+        BigDecimal precioBase = producto.getPrecioVenta();
+        if (precioBase == null || precioBase.signum() <= 0) {
+            throw new PedidoConfirmacionException("El precio del producto no es válido.");
+        }
+        BigDecimal precioOferta = precioOfertaOnline(producto);
+        BigDecimal unidades = BigDecimal.valueOf(cantidad);
+        BigDecimal bruto = dinero(precioBase.multiply(unidades));
+        BigDecimal neto = precioOferta == null ? bruto : dinero(precioOferta.multiply(unidades));
+        validarImporte(bruto);
+        validarImporte(neto);
+        return new Linea(producto, cantidad, bruto, bruto.subtract(neto), BigDecimal.ZERO, neto);
+    }
+
+    /** Descuento global sobre el neto de productos en venta local. */
     public static BigDecimal calcularDescuentoCliente(BigDecimal netoProductos, BigDecimal porcentaje) {
         BigDecimal valor = porcentaje == null ? BigDecimal.ZERO : porcentaje;
         if (valor.compareTo(BigDecimal.ZERO) < 0 || valor.compareTo(CIEN) > 0) {
@@ -63,6 +87,11 @@ public final class PrecioPedidoCalculator {
     }
 
     private static BigDecimal descuento(BigDecimal monto, BigDecimal porcentaje) {
+        validarPorcentajeDescuento(porcentaje);
+        return dinero(monto.multiply(porcentaje).divide(CIEN, 6, RoundingMode.HALF_UP));
+    }
+
+    private static void validarPorcentajeDescuento(BigDecimal porcentaje) {
 
         if (porcentaje == null
                 || porcentaje.compareTo(BigDecimal.ZERO) < 0
@@ -72,10 +101,6 @@ public final class PrecioPedidoCalculator {
             );
         }
 
-        return dinero(
-                monto.multiply(porcentaje)
-                        .divide(CIEN, 6, RoundingMode.HALF_UP)
-        );
     }
 
     private static BigDecimal dinero(BigDecimal valor) {

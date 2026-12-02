@@ -173,7 +173,7 @@
                     throw new Error('No se pudo verificar el monto mínimo de envío.');
                 }
                 // No bloquear por un total local estimado: el servidor recalcula
-                // descuentos y monto mínimo sobre el total definitivo.
+                // ofertas y monto mínimo sobre el total definitivo.
             }
 
             datos = {

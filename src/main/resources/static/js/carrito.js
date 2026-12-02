@@ -37,9 +37,13 @@
                 );
 
 
-            return Array.isArray(carrito)
-                ? carrito
-                : [];
+            if (!Array.isArray(carrito)) return [];
+
+            return carrito.filter(item => item && Number.isSafeInteger(item.idProducto)
+                && item.idProducto > 0 && Number.isSafeInteger(item.cantidad) && item.cantidad > 0
+                && Number.isFinite(item.precioBase) && item.precioBase > 0)
+                .map(({ idProducto, cantidad, nombre, imagenUrl, precioBase, stockDisponible, enOferta, precioOferta }) =>
+                    recalcularItem({ idProducto, cantidad, nombre, imagenUrl, precioBase, stockDisponible, enOferta, precioOferta }));
 
 
         } catch (error) {
@@ -119,14 +123,16 @@
         producto
     ) {
 
+        const precioBase = Number(producto.precioVenta);
+        if (!Number.isFinite(precioBase) || precioBase <= 0) {
+            throw new Error('El precio del producto no es válido.');
+        }
+
         item.nombre =
             producto.nombre;
 
 
-        item.precioBase =
-            Number(
-                producto.precioVenta
-            );
+        item.precioBase = precioBase;
 
 
         item.stockDisponible =
@@ -135,111 +141,16 @@
             );
 
 
-        item.enOferta =
-            Boolean(
-                producto.enOferta
-            );
-
-
-        item.precioOferta =
-            producto.precioOferta != null
-                ? Number(
-                    producto.precioOferta
-                )
-                : null;
-
-
-        item.porcentajeDescuentoOferta =
-            producto.porcentajeDescuentoOferta != null
-                ? Number(
-                    producto.porcentajeDescuentoOferta
-                )
-                : null;
-
-
-        item.tieneDescuentoMayorista =
-            Boolean(
-                producto.tieneDescuentoMayorista
-            );
-
-
-        item.cantidadMinimaMayorista =
-            producto.cantidadMinimaMayorista != null
-                ? Number(
-                    producto.cantidadMinimaMayorista
-                )
-                : null;
-
-
-        item.porcentajeDescuentoMayorista =
-            producto.porcentajeDescuentoMayorista != null
-                ? Number(
-                    producto.porcentajeDescuentoMayorista
-                )
-                : null;
+        item.imagenUrl = producto.imagenes?.find(imagen => imagen.urlImagen)?.urlImagen ?? null;
+        item.enOferta = producto.enOferta === true;
+        item.precioOferta = producto.precioOferta == null ? null : Number(producto.precioOferta);
     }
 
-    // =========================================
-    // RECALCULAR ITEM
-    // =========================================
-
-    function recalcularItem(
-        item
-    ) {
-
-        const productoParaCalculo = {
-
-            precioVenta:
-                item.precioBase,
-
-            enOferta:
-                item.enOferta,
-
-            precioOferta:
-                item.precioOferta,
-
-            porcentajeDescuentoOferta:
-                item.porcentajeDescuentoOferta,
-
-            tieneDescuentoMayorista:
-                item.tieneDescuentoMayorista,
-
-            cantidadMinimaMayorista:
-                item.cantidadMinimaMayorista,
-
-            porcentajeDescuentoMayorista:
-                item.porcentajeDescuentoMayorista
-        };
-
-
-        const precioCalculado =
-            calcularPrecio(
-                productoParaCalculo,
-                item.cantidad
-            );
-
-
-        item.precioUnitario =
-            precioCalculado.precioUnitario;
-
-
-        item.tipoDescuento =
-            precioCalculado.tipoDescuento;
-
-
-        item.porcentajeDescuentoAplicado =
-            precioCalculado
-                .porcentajeDescuentoAplicado;
-
-
-        item.subtotal =
-            redondearDinero(
-                item.precioUnitario
-                *
-                item.cantidad
-            );
-
-
+    function recalcularItem(item) {
+        const precio = item.enOferta && Number.isFinite(item.precioOferta) ? item.precioOferta : item.precioBase;
+        const centavos = Math.round(precio * 100);
+        item.precioUnitario = centavos / 100;
+        item.subtotal = centavos * item.cantidad / 100;
         return item;
     }
 
@@ -668,151 +579,6 @@
                 `La cantidad solicitada supera el stock disponible (${stock}).`
             );
         }
-    }
-
-
-    // =========================================
-    // PRECIO
-    // =========================================
-
-    function calcularPrecio(
-        producto,
-        cantidadFinal
-    ) {
-
-        const precioBase =
-            Number(
-                producto.precioVenta
-            );
-
-
-        if (
-            !Number.isFinite(
-                precioBase
-            )
-            ||
-            precioBase <= 0
-        ) {
-
-            throw new Error(
-                'El precio del producto no es válido.'
-            );
-        }
-
-
-        const aplicaOferta =
-            Boolean(
-                producto.enOferta
-            )
-            &&
-            producto.precioOferta != null;
-
-
-        // =====================================
-        // OFERTA
-        // =====================================
-
-        if (
-            aplicaOferta
-        ) {
-
-            const precioOferta =
-                Number(
-                    producto.precioOferta
-                );
-
-
-            return {
-
-                precioUnitario:
-                    redondearDinero(
-                        precioOferta
-                    ),
-
-                tipoDescuento:
-                    'OFERTA',
-
-                porcentajeDescuentoAplicado:
-                    producto
-                        .porcentajeDescuentoOferta
-                    ?? null
-            };
-        }
-
-
-        const aplicaMayorista =
-            Boolean(
-                producto.tieneDescuentoMayorista
-            )
-            &&
-            producto.cantidadMinimaMayorista != null
-            &&
-            producto.porcentajeDescuentoMayorista != null
-            &&
-            cantidadFinal >=
-            Number(
-                producto.cantidadMinimaMayorista
-            );
-
-
-        // =====================================
-        // MAYORISTA
-        // =====================================
-
-        if (
-            aplicaMayorista
-        ) {
-
-            const porcentaje =
-                Number(
-                    producto
-                        .porcentajeDescuentoMayorista
-                );
-
-
-            const precioMayorista =
-                precioBase
-                *
-                (
-                    1
-                    -
-                    porcentaje / 100
-                );
-
-
-            return {
-
-                precioUnitario:
-                    redondearDinero(
-                        precioMayorista
-                    ),
-
-                tipoDescuento:
-                    'MAYORISTA',
-
-                porcentajeDescuentoAplicado:
-                    porcentaje
-            };
-        }
-
-
-        // =====================================
-        // SIN DESCUENTO
-        // =====================================
-
-        return {
-
-            precioUnitario:
-                redondearDinero(
-                    precioBase
-                ),
-
-            tipoDescuento:
-                null,
-
-            porcentajeDescuentoAplicado:
-                null
-        };
     }
 
 

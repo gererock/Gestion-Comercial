@@ -143,13 +143,13 @@ class VentaLocalClienteServiceTest {
         u.setEstado(EstadoUsuario.ACTIVO); u.setRol(roles.findByNombre("CLIENTE").orElseThrow()); u.setPasswordHash("test"); u.setFechaAlta(LocalDateTime.now());
         u=usuarios.saveAndFlush(u); cliente.setUsuario(u); clientes.flush(); producto.setPublicadoOnline(true); productos.flush(); return u.getEmail();
     }
-    @Test void onlineConservaClienteDescuentoYMedioPago() {
+    @Test void onlineConservaClienteYMedioPagoSinDescuentosAvanzados() {
         String email=asociarUsuarioOnline();
         var r=online.confirmar(email,new ConfirmarPedidoRequest(UUID.randomUUID(),List.of(new ItemConfirmarPedidoRequest(producto.getIdProducto(),10)),
                 medios.findAll().getFirst().getIdMedioPago(),MedioEntrega.RETIRO_LOCAL,null,null));
         Pedido p=pedidos.findById(r.idPedido()).orElseThrow();
         assertEquals(TipoVenta.ONLINE,p.getTipoVenta()); assertEquals(cliente.getIdCliente(),p.getCliente().getIdCliente());
-        assertNotNull(p.getMedioPago()); assertEquals(new BigDecimal("100.00"),p.getDescuentoCliente()); assertEquals(new BigDecimal("900.00"),p.getTotal());
+        assertNotNull(p.getMedioPago()); assertEquals(0,p.getDescuentoCliente().signum()); assertEquals(new BigDecimal("1000.00"),p.getTotal());
     }
     @Test void onlineSinClienteAutenticadoSeRechaza() {
         assertThrows(PedidoConfirmacionException.class,()->online.confirmar("inexistente@test.local",new ConfirmarPedidoRequest(UUID.randomUUID(),

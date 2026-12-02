@@ -8,17 +8,13 @@ import gestion_comercial.dto.response.CatalogoProductoDetalleResponse;
 
 import gestion_comercial.entity.Categoria;
 import gestion_comercial.entity.EstadoProducto;
-import gestion_comercial.entity.GrupoCatalogo;
 import gestion_comercial.entity.ImagenProducto;
-import gestion_comercial.entity.Marca;
 import gestion_comercial.entity.Producto;
-import gestion_comercial.entity.TipoItemCatalogo;
 
 import gestion_comercial.exception.ProductoNoEncontradoException;
 
 import gestion_comercial.repository.CategoriaRespository;
 import gestion_comercial.repository.ImagenProductoRepository;
-import gestion_comercial.repository.MarcaRespository;
 import gestion_comercial.repository.ProductoRepository;
 
 import gestion_comercial.service.interfaces.ICatalogoPublicoService;
@@ -27,9 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,35 +39,16 @@ public class CatalogoPublicoService
 
         private final CategoriaRespository categoriaRespository;
 
-        private final MarcaRespository marcaRespository;
-
         public CatalogoPublicoService(
                         ProductoRepository productoRepository,
                         ImagenProductoRepository imagenProductoRepository,
-                        CategoriaRespository categoriaRespository,
-                        MarcaRespository marcaRespository) {
+                        CategoriaRespository categoriaRespository) {
 
                 this.productoRepository = productoRepository;
 
                 this.imagenProductoRepository = imagenProductoRepository;
 
                 this.categoriaRespository = categoriaRespository;
-
-                this.marcaRespository = marcaRespository;
-        }
-
-        // =========================================
-        // CATÁLOGO GENERAL
-        // =========================================
-
-        @Override
-        @Transactional(readOnly = true)
-        public List<CatalogoItemResponse> listar() {
-
-                return listar(
-                                null,
-                                null,
-                                null);
         }
 
         // =========================================
@@ -84,86 +59,17 @@ public class CatalogoPublicoService
         @Transactional(readOnly = true)
         public List<CatalogoItemResponse> listar(
                         String nombre,
-                        Integer idCategoria,
-                        Integer idMarca) {
+                        Integer idCategoria) {
 
-                String nombreNormalizado = normalizarNombreBusqueda(
-                                nombre);
+                String nombreNormalizado = normalizarNombreBusqueda(nombre);
+                List<Producto> productos = productoRepository.buscarPublicablesParaCatalogoFiltrado(
+                                EstadoProducto.ACTIVO, nombreNormalizado, idCategoria);
+                Map<Integer, String> imagenesPrincipales = obtenerImagenesPrincipales(productos);
 
-                String nombreParaConsulta = nombreNormalizado == null
-                                ? ""
-                                : nombreNormalizado;
-
-                List<Producto> productos = productoRepository
-                                .buscarPublicablesParaCatalogoFiltrado(
-
-                                                EstadoProducto.ACTIVO,
-
-                                                nombreParaConsulta,
-
-                                                idCategoria,
-
-                                                idMarca);
-
-                if (productos.isEmpty()) {
-
-                        return List.of();
-                }
-
-                Map<Integer, String> imagenesPrincipales = obtenerImagenesPrincipales(
-                                productos);
-
-                List<Producto> productosIndividuales = new ArrayList<>();
-
-                Map<Integer, List<Producto>> productosAgrupados = new LinkedHashMap<>();
-
-                for (Producto producto : productos) {
-
-                        GrupoCatalogo grupo = producto.getGrupoCatalogo();
-
-                        if (grupo != null
-                                        &&
-                                        Boolean.TRUE.equals(
-                                                        grupo.getActivo())) {
-
-                                productosAgrupados
-                                                .computeIfAbsent(
-                                                                grupo.getIdGrupoCatalogo(),
-                                                                id -> new ArrayList<>())
-                                                .add(
-                                                                producto);
-
-                        } else {
-
-                                productosIndividuales.add(
-                                                producto);
-                        }
-                }
-
-                List<CatalogoItemResponse> items = new ArrayList<>();
-
-                for (Producto producto : productosIndividuales) {
-
-                        items.add(
-                                        crearItemProducto(
-                                                        producto,
-                                                        imagenesPrincipales));
-                }
-
-                for (List<Producto> opciones : productosAgrupados.values()) {
-
-                        items.add(
-                                        crearItemGrupo(
-                                                        opciones,
-                                                        imagenesPrincipales));
-                }
-
-                items.sort(
-                                Comparator.comparing(
-                                                CatalogoItemResponse::nombre,
-                                                String.CASE_INSENSITIVE_ORDER));
-
-                return items;
+                return productos.stream()
+                                .map(producto -> crearItemProducto(producto, imagenesPrincipales))
+                                .sorted(Comparator.comparing(CatalogoItemResponse::nombre, String.CASE_INSENSITIVE_ORDER))
+                                .toList();
         }
 
         // =========================================
@@ -190,27 +96,7 @@ public class CatalogoPublicoService
                                                                 categoria.getNombre()))
                                 .toList();
 
-                List<CatalogoFiltroOpcionResponse> marcas = marcaRespository
-                                .findByActiva(
-                                                true)
-                                .stream()
-                                .sorted(
-                                                Comparator.comparing(
-                                                                Marca::getNombre,
-                                                                String.CASE_INSENSITIVE_ORDER))
-                                .map(
-                                                marca -> new CatalogoFiltroOpcionResponse(
-
-                                                                marca.getId(),
-
-                                                                marca.getNombre()))
-                                .toList();
-
-                return new CatalogoFiltrosResponse(
-
-                                categorias,
-
-                                marcas);
+                return new CatalogoFiltrosResponse(categorias);
         }
 
         // =========================================
@@ -270,17 +156,8 @@ public class CatalogoPublicoService
                                 &&
                                 producto.getStockActual() > 0;
 
-                boolean enOferta = Boolean.TRUE.equals(
-                                producto.getEnOferta())
-                                &&
-                                producto.getPorcentajeDescuentoOferta() != null;
-
-                BigDecimal precioOferta = calcularPrecioOferta(
-                                producto);
-
-                boolean tieneDescuentoMayorista = producto.getCantidadMinimaMayorista() != null
-                                &&
-                                producto.getPorcentajeDescuentoMayorista() != null;
+                BigDecimal precioOferta = PrecioPedidoCalculator.precioOfertaOnline(producto);
+                boolean enOferta = precioOferta != null;
 
                 return new CatalogoProductoDetalleResponse(
 
@@ -304,16 +181,6 @@ public class CatalogoPublicoService
 
                                 precioOferta,
 
-                                tieneDescuentoMayorista,
-
-                                tieneDescuentoMayorista
-                                                ? producto.getCantidadMinimaMayorista()
-                                                : null,
-
-                                tieneDescuentoMayorista
-                                                ? producto.getPorcentajeDescuentoMayorista()
-                                                : null,
-
                                 producto.getCategoria() != null
                                                 ? producto.getCategoria().getId()
                                                 : null,
@@ -330,52 +197,7 @@ public class CatalogoPublicoService
                                                 ? producto.getMarca().getNombre()
                                                 : null,
 
-                                producto.getGrupoCatalogo() != null
-                                                ? producto
-                                                                .getGrupoCatalogo()
-                                                                .getIdGrupoCatalogo()
-                                                : null,
-
-                                producto.getGrupoCatalogo() != null
-                                                ? producto
-                                                                .getGrupoCatalogo()
-                                                                .getNombreVisible()
-                                                : null,
-
                                 imagenes);
-        }
-
-        // =========================================
-        // PRECIO DE OFERTA - US04
-        // =========================================
-
-        private BigDecimal calcularPrecioOferta(
-                        Producto producto) {
-
-                if (!Boolean.TRUE.equals(
-                                producto.getEnOferta())
-                                ||
-                                producto.getPorcentajeDescuentoOferta() == null) {
-
-                        return null;
-                }
-
-                BigDecimal porcentajeRestante = BigDecimal
-                                .valueOf(
-                                                100)
-                                .subtract(
-                                                producto
-                                                                .getPorcentajeDescuentoOferta());
-
-                return producto
-                                .getPrecioVenta()
-                                .multiply(
-                                                porcentajeRestante)
-                                .divide(
-                                                BigDecimal.valueOf(
-                                                                100),
-                                                2,
-                                                RoundingMode.HALF_UP);
         }
 
         // =========================================
@@ -385,16 +207,11 @@ public class CatalogoPublicoService
         private String normalizarNombreBusqueda(
                         String nombre) {
 
-                if (nombre == null) {
-
-                        return null;
-                }
-
-                String nombreNormalizado = nombre.trim();
+                String nombreNormalizado = nombre == null ? "" : nombre.trim();
 
                 if (nombreNormalizado.isEmpty()) {
 
-                        return null;
+                        return nombreNormalizado;
                 }
 
                 if (nombreNormalizado.length() > 120) {
@@ -428,116 +245,12 @@ public class CatalogoPublicoService
                                 &&
                                 producto.getStockActual() > 0;
 
-                return new CatalogoItemResponse(
-
-                                TipoItemCatalogo.PRODUCTO,
-
-                                producto.getIdProducto(),
-
-                                null,
-
-                                producto.getNombre(),
-
-                                imagenUrl,
-
-                                producto.getPrecioVenta(),
-
-                                false,
-
-                                disponible,
-
-                                1);
-        }
-
-        // =========================================
-        // GRUPO DE CATÁLOGO
-        // =========================================
-
-        private CatalogoItemResponse crearItemGrupo(
-                        List<Producto> opciones,
-                        Map<Integer, String> imagenesPrincipales) {
-
-                Producto primerProducto = opciones.get(0);
-
-                GrupoCatalogo grupo = primerProducto
-                                .getGrupoCatalogo();
-
-                BigDecimal precioMinimo = opciones
-                                .stream()
-                                .map(
-                                                Producto::getPrecioVenta)
-                                .min(
-                                                BigDecimal::compareTo)
-                                .orElse(
-                                                BigDecimal.ZERO);
-
-                boolean disponible = opciones
-                                .stream()
-                                .anyMatch(
-                                                producto -> producto.getStockActual() != null
-                                                                &&
-                                                                producto.getStockActual() > 0);
-
-                String imagenUrl = obtenerImagenGrupo(
-                                grupo,
-                                opciones,
-                                imagenesPrincipales);
+                BigDecimal precioOferta = PrecioPedidoCalculator.precioOfertaOnline(producto);
+                BigDecimal precio = precioOferta == null ? producto.getPrecioVenta() : precioOferta;
 
                 return new CatalogoItemResponse(
-
-                                TipoItemCatalogo.GRUPO,
-
-                                null,
-
-                                grupo.getIdGrupoCatalogo(),
-
-                                grupo.getNombreVisible(),
-
-                                imagenUrl,
-
-                                precioMinimo,
-
-                                opciones.size() > 1,
-
-                                disponible,
-
-                                opciones.size());
-        }
-
-        // =========================================
-        // IMAGEN DEL GRUPO
-        // =========================================
-
-        private String obtenerImagenGrupo(
-                        GrupoCatalogo grupo,
-                        List<Producto> opciones,
-                        Map<Integer, String> imagenesPrincipales) {
-
-                if (grupo.getImagenUrl() != null
-                                &&
-                                !grupo.getImagenUrl()
-                                                .trim()
-                                                .isEmpty()) {
-
-                        return grupo
-                                        .getImagenUrl()
-                                        .trim();
-                }
-
-                for (Producto producto : opciones) {
-
-                        String imagen = imagenesPrincipales.get(
-                                        producto.getIdProducto());
-
-                        if (imagen != null
-                                        &&
-                                        !imagen.isBlank()) {
-
-                                return imagen;
-                        }
-                }
-
-                return null;
+                                producto.getIdProducto(), producto.getNombre(), imagenUrl,
+                                precio, disponible, producto.getStockActual());
         }
 
         // =========================================

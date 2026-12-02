@@ -102,33 +102,6 @@ public interface ProductoRepository
 
 
     // =========================================
-    // CATÁLOGO PÚBLICO - US02
-    // =========================================
-
-    @Query("""
-            SELECT p
-            FROM Producto p
-
-            LEFT JOIN FETCH p.grupoCatalogo g
-
-            WHERE
-                p.estado = :estado
-
-            AND
-                p.publicadoOnline = true
-
-            ORDER BY
-                p.nombre ASC,
-                p.idProducto ASC
-            """)
-    List<Producto> buscarPublicablesParaCatalogo(
-
-            @Param("estado")
-            EstadoProducto estado
-    );
-
-
-    // =========================================
     // CATÁLOGO PÚBLICO CON FILTROS - US03
     // =========================================
 
@@ -136,46 +109,10 @@ public interface ProductoRepository
             SELECT p
             FROM Producto p
 
-            LEFT JOIN FETCH p.categoria c
-            LEFT JOIN FETCH p.marca m
-            LEFT JOIN FETCH p.grupoCatalogo g
-
-            WHERE
-                p.estado = :estado
-
-            AND
-                p.publicadoOnline = true
-
-            AND
-                (
-                    :nombre IS NULL
-
-                    OR LOWER(p.nombre)
-                        LIKE LOWER(
-                            CONCAT('%', :nombre, '%')
-                        )
-
-                    OR (
-                        g IS NOT NULL
-                        AND g.activo = true
-                        AND LOWER(g.nombreVisible)
-                            LIKE LOWER(
-                                CONCAT('%', :nombre, '%')
-                            )
-                    )
-                )
-
-            AND
-                (
-                    :idCategoria IS NULL
-                    OR c.id = :idCategoria
-                )
-
-            AND
-                (
-                    :idMarca IS NULL
-                    OR m.id = :idMarca
-                )
+            WHERE p.estado = :estado
+              AND p.publicadoOnline = true
+              AND (:nombre = '' OR LOCATE(LOWER(:nombre), LOWER(p.nombre)) > 0)
+              AND (:idCategoria IS NULL OR p.categoria.id = :idCategoria)
 
             ORDER BY
                 p.nombre ASC,
@@ -190,10 +127,7 @@ public interface ProductoRepository
             String nombre,
 
             @Param("idCategoria")
-            Integer idCategoria,
-
-            @Param("idMarca")
-            Integer idMarca
+            Integer idCategoria
     );
 
 
@@ -207,7 +141,6 @@ public interface ProductoRepository
 
             LEFT JOIN FETCH p.categoria c
             LEFT JOIN FETCH p.marca m
-            LEFT JOIN FETCH p.grupoCatalogo g
 
             WHERE
                 p.idProducto = :idProducto

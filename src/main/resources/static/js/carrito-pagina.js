@@ -193,7 +193,8 @@
 
                 const response =
                     await fetch(
-                        `/api/public/catalogo/productos/${item.idProducto}`
+                        `/api/public/catalogo/productos/${item.idProducto}`,
+                        { cache: 'no-store' }
                     );
 
 
@@ -342,6 +343,8 @@
         article.innerHTML = `
 
             <div class="cart-page-item__info">
+
+                <img class="cart-page-item__image hidden" alt="">
 
                 <h3 class="cart-page-item__name">
                 </h3>
@@ -494,10 +497,15 @@
             );
 
 
-        renderizarDescuento(
-            discount,
-            item
-        );
+        discount.textContent = item.enOferta ? 'Oferta aplicada' : '';
+        discount.classList.toggle('hidden', !item.enOferta);
+
+        const imagen = article.querySelector('.cart-page-item__image');
+        if (item.imagenUrl) {
+            imagen.addEventListener('error', () => imagen.classList.add('hidden'));
+            imagen.src = item.imagenUrl;
+            imagen.classList.remove('hidden');
+        }
 
 
         renderizarStock(
@@ -784,62 +792,6 @@
 
 
     // =========================================
-    // DESCUENTO
-    // =========================================
-
-    function renderizarDescuento(
-        elemento,
-        item
-    ) {
-
-        if (
-            !item.tipoDescuento
-        ) {
-
-            elemento.classList.add(
-                'hidden'
-            );
-
-
-            return;
-        }
-
-
-        if (
-            item.tipoDescuento
-            ===
-            'OFERTA'
-        ) {
-
-            elemento.textContent =
-                `Oferta aplicada: ${formatearPorcentaje(
-                    item.porcentajeDescuentoAplicado
-                )
-                }`;
-        }
-
-
-        if (
-            item.tipoDescuento
-            ===
-            'MAYORISTA'
-        ) {
-
-            elemento.textContent =
-                `Descuento mayorista: ${formatearPorcentaje(
-                    item.porcentajeDescuentoAplicado
-                )
-                }`;
-        }
-
-
-        elemento.classList.remove(
-            'hidden'
-        );
-    }
-
-
-    // =========================================
     // STOCK
     // =========================================
 
@@ -1119,19 +1071,6 @@
                 valor
             )
         );
-    }
-
-
-    function formatearPorcentaje(
-        valor
-    ) {
-
-        return `${Number(
-            valor
-        ).toLocaleString(
-            'es-AR'
-        )
-            }%`;
     }
 
 
