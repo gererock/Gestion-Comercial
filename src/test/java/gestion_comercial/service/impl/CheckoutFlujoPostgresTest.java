@@ -638,6 +638,47 @@ class CheckoutFlujoPostgresTest {
                 """, Integer.class, nombre, categoria, marca, stock, minimo, estado, oferta, oferta ? 10 : null);
     }
 
+
+    @Test
+    void ventaLocalUsaSoloStockLibreYRechazaCantidadesInvalidasSinEscribir() throws Exception {
+        var comprador = registrarYEntrar();
+        var producto = producto(EstadoProducto.ACTIVO, true, false);
+        producto.setStockActual(2);
+        productos.saveAndFlush(producto);
+        int pedidoOnline = confirmarParaGestion(comprador, producto, "RETIRO_LOCAL", null);
+        int id = producto.getIdProducto();
+        int pago = medio("Efectivo");
+        String ruta = "/api/vendedor/ventas-locales";
+        String vendedor = tokenOperador("vendedor");
+        String payload = """
+                {"items":[{"idProducto":%d,"cantidad":%s}],"idMedioPago":%d,"estadoPago":"PAGADO","claveOperacion":"%s"}
+                """;
+        for (String cantidad : new String[]{"0", "-1", "1.25", "null", "\"\""}) {
+            mvc.perform(post(ruta).header("Authorization", vendedor).contentType("application/json")
+                            .content(payload.formatted(id, cantidad, pago, UUID.randomUUID())))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(ruta).header("Authorization", vendedor).contentType("application/json")
+                        .content(payload.formatted(id, "1", pago, UUID.randomUUID())))
+                .andExpect(status().isConflict());
+        assertEquals("ACTIVA", estadoReservaGestion(pedidoOnline));
+        assertEquals(0, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, id));
+        assertEquals(1, sql.queryForObject("select count(*) from movimientos_stock where id_producto=?", Integer.class, id));
+        assertEquals(0, sql.queryForObject("""
+                select count(*) from detalle_pedido d join pedidos p using(id_pedido)
+                where d.id_producto=? and p.tipo_venta='LOCAL'
+                """, Integer.class, id));
+
+        var otro = producto(EstadoProducto.ACTIVO, false, false);
+        var cuerpo = """
+                {"items":[{"idProducto":%d,"cantidad":2,"precioUnitario":1}],
+                "subtotal":1,"total":1,"idMedioPago":%d,"estadoPago":"PAGADO","claveOperacion":"%s"}
+                """.formatted(otro.getIdProducto(), pago, UUID.randomUUID());
+        mvc.perform(post(ruta).header("Authorization", vendedor).contentType("application/json").content(cuerpo))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(32000))
+                .andExpect(jsonPath("$.items[0].precioUnitario").value(20000));
+    }
+
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,
                                  boolean envio, String tipoVenta) {
         Integer vendedor = tipoVenta.equals("LOCAL")
