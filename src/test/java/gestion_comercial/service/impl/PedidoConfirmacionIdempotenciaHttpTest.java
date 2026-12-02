@@ -156,15 +156,15 @@ class PedidoConfirmacionIdempotenciaHttpTest {
         conflictoSinCambios(b, clave);
     }
 
-    @Test void claveNuevaCreaOnlineNormalConClienteYMedioPago() throws Exception {
+    @Test void claveNuevaCreaOnlineSinDescuentoPersonalizadoConClienteYMedioPago() throws Exception {
         UUID clave = UUID.randomUUID();
         var respuesta = online(a, clave);
         assertEquals(201, respuesta.statusCode(), respuesta.body());
         assertEquals("ONLINE", jdbc.queryForObject("select tipo_venta from pedidos where clave_confirmacion=?", String.class, clave));
         assertEquals(a.cliente().getIdCliente(), jdbc.queryForObject("select id_cliente from pedidos where clave_confirmacion=?", Integer.class, clave));
         assertEquals(medioPago, jdbc.queryForObject("select id_medio_pago from pedidos where clave_confirmacion=?", Integer.class, clave));
-        assertEquals(new BigDecimal("20.00"), jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
-        assertEquals(new BigDecimal("180.00"), jdbc.queryForObject("select total from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
+        assertEquals(new BigDecimal("0.00"), jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
+        assertEquals(new BigDecimal("200.00"), jdbc.queryForObject("select total from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
         assertEquals(18, productos.findById(producto.getIdProducto()).orElseThrow().getStockActual());
     }
 

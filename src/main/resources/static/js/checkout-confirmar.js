@@ -153,27 +153,11 @@
 
             let direccion = null;
             if (medioEntrega === 'ENVIO') {
-                const config = await fetch('/api/public/configuracion-comercio/envio', {
-                    headers: { Accept: 'application/json' }
-                });
-                if (!config.ok) throw new Error('No se pudo consultar la configuración de envío.');
-                const condiciones = await config.json();
-                if (typeof condiciones.permiteEnvioVillaMaria !== 'boolean' ||
-                    typeof condiciones.permiteEnvioVillaNueva !== 'boolean') {
-                    throw new Error('No pudimos verificar las localidades habilitadas.');
-                }
                 direccion = await consultar(`/api/cliente/direcciones-envio/${idDireccionEnvio}`);
                 if (Number(direccion.idDireccionEnvio) !== idDireccionEnvio ||
                     direccion.habilitadaParaEnvio !== true) {
                     throw new Error('La dirección elegida ya no está disponible.');
                 }
-                const minimo = Number(condiciones.montoMinimoEnvio);
-                const estimado = Number(Carrito.obtenerSubtotal());
-                if (!Number.isFinite(minimo) || minimo < 0 || !Number.isFinite(estimado)) {
-                    throw new Error('No se pudo verificar el monto mínimo de envío.');
-                }
-                // No bloquear por un total local estimado: el servidor recalcula
-                // ofertas y monto mínimo sobre el total definitivo.
             }
 
             datos = {
@@ -249,7 +233,7 @@
         if (confirmando || !datos) return;
         ocultarError();
         const actual = carritoValido();
-        if (!actual) {
+        if (!actual || JSON.stringify(actual.productos) !== JSON.stringify(datos.productos)) {
             mostrarError('El carrito cambió o está vacío. Volvé al carrito para revisarlo.');
             return;
         }
@@ -282,8 +266,9 @@
         elementos.confirmarPedido.disabled = true;
         elementos.observaciones.readOnly = true;
         elementos.confirmarPedido.textContent = 'Confirmando…';
+        let respuesta;
         try {
-            const respuesta = await Auth.fetchAutenticado('/api/cliente/pedidos', {
+            respuesta = await Auth.fetchAutenticado('/api/cliente/pedidos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify(payload)
@@ -297,7 +282,7 @@
                 }
                 throw new Error(mensaje);
             }
-            const resultado = await respuesta.json();
+            const resultado = await respuesta.json().catch(() => null);
             if (!resultado || !idPositivo(resultado.idPedido) || !resultado.numeroPedido) {
                 intentoIncierto = true;
                 sessionStorage.setItem(KEY_INCIERTO, '1');
@@ -315,7 +300,7 @@
         } catch (error) {
             // Para fallos que podrían haber ocurrido después de registrar el pedido,
             // mantener clave, carrito y observaciones para reintentar la misma compra.
-            if (!(error instanceof Error) || /Failed to fetch|NetworkError|fetch failed|conexión/i.test(error.message)) {
+            if (!respuesta || respuesta.ok) {
                 intentoIncierto = true;
                 sessionStorage.setItem(KEY_INCIERTO, '1');
             }

@@ -98,6 +98,7 @@ public class PedidoConfirmacionService {
 
         MedioPago medioPago = medioPagoRepository
                 .findByIdMedioPagoAndActivoTrue(request.idMedioPago())
+                .filter(medio -> MedioPago.admiteCompraOnline(medio.getNombre()))
                 .orElseThrow(() -> new PedidoConfirmacionException(
                         "El medio de pago no está disponible."
                 ));

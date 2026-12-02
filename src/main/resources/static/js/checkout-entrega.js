@@ -376,44 +376,11 @@
         }
 
 
-        const subtotal =
-            Number(
-                Carrito.obtenerSubtotal()
-            );
-
-
         const montoMinimo =
             Number(
                 configuracionEnvio
                     .montoMinimoEnvio
             );
-
-
-        /*
-         * US61 definió:
-         *
-         * total >= monto mínimo
-         * permite envío.
-         */
-
-        if (
-            subtotal < montoMinimo
-        ) {
-
-            const faltante =
-                montoMinimo
-                -
-                subtotal;
-
-
-            bloquearEnvio(
-                `El envío está disponible desde ${formatearPrecio(montoMinimo)}. Te faltan ${formatearPrecio(faltante)}.`,
-                true
-            );
-
-
-            return false;
-        }
 
 
         const villaMaria =
