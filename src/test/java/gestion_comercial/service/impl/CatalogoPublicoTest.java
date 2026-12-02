@@ -95,4 +95,3 @@ class CatalogoPublicoTest {
         return producto;
     }
 }
-

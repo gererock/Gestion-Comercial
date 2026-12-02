@@ -202,6 +202,35 @@ class HistorialVentaHttpTest {
                 // El token retornado por login se usa en las solicitudes TCP siguientes.
                 var matcher=java.util.regex.Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"").matcher(response.body());assertTrue(matcher.find(),"Login sin token");
                 String bearer=matcher.group(1);
+
+                for(String ruta:List.of("/api/productos","/api/grupos-catalogo","/api/vendedor/pedidos/pendientes")){
+                    var consulta=HttpRequest.newBuilder(URI.create("http://localhost:"+port+ruta))
+                            .header("Authorization","Bearer "+bearer).GET().build();
+                    assertEquals(rol.equals("CLIENTE")?403:200,
+                            client.send(consulta,HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
+                String grupo="QA E2E "+UUID.randomUUID();
+                try {
+                    var alta=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/grupos-catalogo"))
+                            .header("Authorization","Bearer "+bearer).header("Content-Type","application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{\"nombreVisible\":\""+grupo+"\"}")).build();
+                    assertEquals(rol.equals("ADMINISTRADOR")?201:403,
+                            client.send(alta,HttpResponse.BodyHandlers.discarding()).statusCode());
+                    if (rol.equals("ADMINISTRADOR")) {
+                        int id=jdbc.queryForObject("select id_grupo_catalogo from grupos_catalogo where nombre_visible=?",
+                                Integer.class,grupo);
+                        for(String accion:List.of("desactivar","activar")) {
+                            var cambio=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/grupos-catalogo/"+id+"/"+accion))
+                                    .header("Authorization","Bearer "+bearer)
+                                    .method("PATCH",HttpRequest.BodyPublishers.noBody()).build();
+                            assertEquals(200,client.send(cambio,HttpResponse.BodyHandlers.discarding()).statusCode());
+                            assertEquals(accion.equals("activar"),jdbc.queryForObject(
+                                    "select activo from grupos_catalogo where id_grupo_catalogo=?",Boolean.class,id));
+                        }
+                    }
+                } finally {
+                    jdbc.update("delete from grupos_catalogo where nombre_visible=?",grupo);
+                }
                 for(String path:List.of("/api/admin/ventas",path(0),path(2))){
                     var req=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).header("Authorization","Bearer "+bearer).GET().build();
                     var r=client.send(req,HttpResponse.BodyHandlers.ofString());assertEquals(rol.equals("ADMINISTRADOR")?200:403,r.statusCode());

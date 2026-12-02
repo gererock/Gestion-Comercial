@@ -124,6 +124,14 @@ class CheckoutFlujoPostgresTest {
                 """.formatted(UUID.randomUUID(), efectivo), 400);
         rechazar(comprador, cuerpo(activo.getIdProducto(), 1, efectivo, "ENVIO", null, UUID.randomUUID()), 409);
         rechazar(comprador, cuerpo(activo.getIdProducto(), 1, efectivo, "ENVIO", direccion(comprador), UUID.randomUUID()), 409);
+
+        var otroComprador = registrarYEntrar();
+        int direccionAjena = direccion(otroComprador);
+        mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json")
+                        .content(cuerpo(activo.getIdProducto(), 2, efectivo, "ENVIO", direccionAjena, UUID.randomUUID())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("dirección")));
         rechazar(comprador, cuerpo(activo.getIdProducto(), 1, otroMedio.getIdMedioPago(), "RETIRO_LOCAL", null, UUID.randomUUID()), 409);
         mvc.perform(get("/api/cliente/medios-pago").header("Authorization", comprador.token()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
@@ -302,4 +310,3 @@ class CheckoutFlujoPostgresTest {
                 """.formatted(clave, producto, cantidad, pago, entrega, direccion);
     }
 }
-

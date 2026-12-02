@@ -39,4 +39,3 @@ class PrecioPedidoOnlineTest {
         assertEquals(new BigDecimal("1.51"), PrecioPedidoCalculator.calcularLinea(producto, 3).neto());
     }
 }
-

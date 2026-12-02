@@ -185,4 +185,3 @@ class AuthFlujoTest {
         String recurso() { return "ok"; }
     }
 }
-
