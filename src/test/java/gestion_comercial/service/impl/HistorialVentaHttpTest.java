@@ -114,33 +114,53 @@ class HistorialVentaHttpTest {
     void jwtInvalido401(String detalle)throws Exception{mvc.perform(get(detalle.isEmpty()?"/api/admin/ventas":path(0)).header("Authorization","Bearer invalido")).andExpect(status().isUnauthorized());}
     @Test void historialCompletoOrdenadoYUnaSolaConsultaJPA()throws Exception{
         var stats=emf.unwrap(SessionFactory.class).getStatistics();stats.clear();
-        mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].idPedido").value(ids.getLast()))
-            .andExpect(jsonPath("$[0].numeroPedido").value(marca+"-7"))
-            .andExpect(jsonPath("$[0].fecha").value("2090-01-07T10:00:00"))
-            .andExpect(jsonPath("$[0].cliente").value("Consumidor final"))
-            .andExpect(jsonPath("$[0].tipoVenta").value("LOCAL"))
-            .andExpect(jsonPath("$[0].estadoPedido").value("CANCELADO"))
-            .andExpect(jsonPath("$[0].estadoPago").value("PENDIENTE"))
-            .andExpect(jsonPath("$[0].medioPago").value(efectivo.getNombre()))
-            .andExpect(jsonPath("$[0].medioEntrega").value("RETIRO_LOCAL"))
-            .andExpect(jsonPath("$[0].total").value(220.00))
-            .andExpect(jsonPath("$[6].idPedido").value(ids.get(1)))
-            .andExpect(jsonPath("$[6].cliente").value("Empresa US44 SA"))
-            .andExpect(jsonPath("$[6].estadoPago").value("PAGADO"))
-            .andExpect(jsonPath("$[7].idPedido").value(ids.getFirst()))
-            .andExpect(jsonPath("$[7].cliente").value("Ana Perez"))
-            .andExpect(jsonPath("$[7].tipoVenta").value("ONLINE"))
-            .andExpect(jsonPath("$[7].medioEntrega").value("ENVIO"))
-            .andExpect(jsonPath("$[5].medioPago").value("Sin medio de pago"));
+        var resultado = mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk());
+        var filas = filasPropias(resultado);
+        assertEquals(ids.reversed(), new ArrayList<>(filas.keySet()));
+        String ultima = "$[" + filas.get(ids.getLast()) + "]";
+        String empresa = "$[" + filas.get(ids.get(1)) + "]";
+        String persona = "$[" + filas.get(ids.getFirst()) + "]";
+        String sinMedio = "$[" + filas.get(ids.get(2)) + "]";
+        resultado.andExpect(jsonPath(ultima + ".idPedido").value(ids.getLast()))
+            .andExpect(jsonPath(ultima + ".numeroPedido").value(marca+"-7"))
+            .andExpect(jsonPath(ultima + ".fecha").value("2090-01-07T10:00:00"))
+            .andExpect(jsonPath(ultima + ".cliente").value("Consumidor final"))
+            .andExpect(jsonPath(ultima + ".tipoVenta").value("LOCAL"))
+            .andExpect(jsonPath(ultima + ".estadoPedido").value("CANCELADO"))
+            .andExpect(jsonPath(ultima + ".estadoPago").value("PENDIENTE"))
+            .andExpect(jsonPath(ultima + ".medioPago").value(efectivo.getNombre()))
+            .andExpect(jsonPath(ultima + ".medioEntrega").value("RETIRO_LOCAL"))
+            .andExpect(jsonPath(ultima + ".total").value(220.00))
+            .andExpect(jsonPath(empresa + ".idPedido").value(ids.get(1)))
+            .andExpect(jsonPath(empresa + ".cliente").value("Empresa US44 SA"))
+            .andExpect(jsonPath(empresa + ".estadoPago").value("PAGADO"))
+            .andExpect(jsonPath(persona + ".idPedido").value(ids.getFirst()))
+            .andExpect(jsonPath(persona + ".cliente").value("Ana Perez"))
+            .andExpect(jsonPath(persona + ".tipoVenta").value("ONLINE"))
+            .andExpect(jsonPath(persona + ".medioEntrega").value("ENVIO"))
+            .andExpect(jsonPath(sinMedio + ".medioPago").value("Sin medio de pago"));
         // Otra consulta de autenticación carga usuario/rol; no deben crecer con las ventas.
         assertTrue(stats.getPrepareStatementCount()<=3,"Consultas SQL inesperadas: "+stats.getPrepareStatementCount());
     }
+    private Map<Integer,Integer> filasPropias(org.springframework.test.web.servlet.ResultActions resultado) throws Exception {
+        List<Integer> listado = com.jayway.jsonpath.JsonPath.read(
+                resultado.andReturn().getResponse().getContentAsString(), "$[*].idPedido");
+        Map<Integer,Integer> filas = new LinkedHashMap<>();
+        for (int i = 0; i < listado.size(); i++) {
+            Integer id = listado.get(i);
+            if (ids.contains(id)) {
+                assertNull(filas.put(id, i), "La misma venta apareció varias veces");
+            }
+        }
+        assertEquals(ids.size(), filas.size());
+        return filas;
+    }
+
     @ParameterizedTest @ValueSource(ints={0,1,2,3,4,5,6,7})
     void detalleCompletoParaTodosLosEstadosYTipos(int i)throws Exception{
-        String row="$["+(7-i)+"]";
-        mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk())
-            .andExpect(jsonPath(row+".idPedido").value(ids.get(i))).andExpect(jsonPath(row+".numeroPedido").value(marca+"-"+i))
+        var resultado = mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk());
+        String row = "$[" + filasPropias(resultado).get(ids.get(i)) + "]";
+        resultado.andExpect(jsonPath(row+".idPedido").value(ids.get(i))).andExpect(jsonPath(row+".numeroPedido").value(marca+"-"+i))
             .andExpect(jsonPath(row+".fecha").value(LocalDateTime.of(2090,1,1,10,0).plusDays(Math.max(0,i-1)).toString()+":00"))
             .andExpect(jsonPath(row+".cliente").value(i==0?"Ana Perez":i==1?"Empresa US44 SA":"Consumidor final"))
             .andExpect(jsonPath(row+".tipoVenta").value(i==0?"ONLINE":"LOCAL"))
