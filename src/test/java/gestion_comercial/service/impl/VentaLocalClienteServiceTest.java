@@ -65,8 +65,8 @@ class VentaLocalClienteServiceTest {
         Pedido pedido = pedidos.findById(respuesta.idPedido()).orElseThrow();
         assertEquals(cliente.getIdCliente(), pedido.getCliente().getIdCliente());
         assertEquals(cliente.getIdCliente(), respuesta.cliente().idCliente());
-        assertEquals(new BigDecimal("100.00"), pedido.getDescuentoCliente());
-        assertEquals(new BigDecimal("900.00"), respuesta.total());
+        assertEquals(new BigDecimal("0.00"), pedido.getDescuentoCliente());
+        assertEquals(new BigDecimal("1000.00"), respuesta.total());
         var detalle = detalles.findByPedido_IdPedidoOrderByIdDetallePedidoAsc(pedido.getIdPedido()).getFirst();
         assertEquals(new BigDecimal("0.00"), detalle.getDescuentoAplicado());
         assertEquals(new BigDecimal("1000.00"), detalle.getSubtotal());
@@ -83,31 +83,31 @@ class VentaLocalClienteServiceTest {
         assertEquals(EstadoPago.PENDIENTE,pedido.getEstadoPago()); assertNotNull(pedido.getMedioPago());
     }
     @ParameterizedTest @NullSource @ValueSource(strings={"0","10","100"})
-    void porcentajesValidosIncluidoNull(String valor) {
+    void ignoraDescuentoLegadoIncluidoNull(String valor) {
         cliente.setDescuentoPorcentaje(valor == null ? null : new BigDecimal(valor)); clientes.flush();
         var r = ventas.confirmar("vendedor@gestion.local",request(cliente.getIdCliente()));
-        BigDecimal esperado = valor == null ? new BigDecimal("0.00") : new BigDecimal(valor).multiply(BigDecimal.TEN).setScale(2);
-        assertEquals(esperado,r.descuentoCliente()); assertEquals(new BigDecimal("1000.00").subtract(esperado),r.total());
+        assertEquals(new BigDecimal("0.00"), r.descuentoCliente());
+        assertEquals(new BigDecimal("1000.00"), r.total());
     }
-    @Test void ofertaTienePrioridadYClienteSeAplicaSobreNeto() {
+    @Test void soloOfertaConDescuentosLegadosConfigurados() {
         producto.setEnOferta(true); producto.setPorcentajeDescuentoOferta(new BigDecimal("20"));
         producto.setCantidadMinimaMayorista(2); producto.setPorcentajeDescuentoMayorista(new BigDecimal("30")); productos.flush();
         var r = ventas.confirmar("vendedor@gestion.local",request(cliente.getIdCliente()));
         assertEquals(new BigDecimal("200.00"),r.descuentoOferta()); assertEquals(new BigDecimal("0.00"),r.descuentoMayorista());
-        assertEquals(new BigDecimal("80.00"),r.descuentoCliente()); assertEquals(new BigDecimal("720.00"),r.total());
+        assertEquals(new BigDecimal("0.00"),r.descuentoCliente()); assertEquals(new BigDecimal("800.00"),r.total());
     }
-    @Test void mayoristaAntesDeCliente() {
+    @Test void configuracionesLegadasNoSeAcumulan() {
         producto.setCantidadMinimaMayorista(10); producto.setPorcentajeDescuentoMayorista(new BigDecimal("10")); productos.flush();
         var r = ventas.confirmar("vendedor@gestion.local",request(cliente.getIdCliente()));
-        assertEquals(new BigDecimal("100.00"),r.descuentoMayorista()); assertEquals(new BigDecimal("90.00"),r.descuentoCliente());
-        assertEquals(new BigDecimal("810.00"),r.total());
+        assertEquals(new BigDecimal("0.00"),r.descuentoMayorista()); assertEquals(new BigDecimal("0.00"),r.descuentoCliente());
+        assertEquals(new BigDecimal("1000.00"),r.total());
     }
     @Test void inexistenteNoDejaCambios() { rechazaSinCambios(Integer.MAX_VALUE,ClienteNoEncontradoException.class); }
     @ParameterizedTest @ValueSource(ints={0,-1}) void idInvalidoNoDejaCambios(int id) { rechazaSinCambios(id,IllegalArgumentException.class); }
     @Test void inactivoNoDejaCambios() { cliente.setEstado(false); clientes.flush(); rechazaSinCambios(cliente.getIdCliente(),PedidoConfirmacionException.class); }
-    @Test void usaDescuentoActualAlConfirmar() {
+    @Test void ignoraCambiosDeDescuentoLegadoAlConfirmar() {
         cliente.setDescuentoPorcentaje(new BigDecimal("20")); clientes.flush();
-        assertEquals(new BigDecimal("200.00"),ventas.confirmar("vendedor@gestion.local",request(cliente.getIdCliente())).descuentoCliente());
+        assertEquals(new BigDecimal("0.00"),ventas.confirmar("vendedor@gestion.local",request(cliente.getIdCliente())).descuentoCliente());
     }
     @Test void mismaClaveYClienteEsIdempotenteAunqueCambieSuEstadoPosteriormente() {
         var req = request(cliente.getIdCliente()); var a = ventas.confirmar("vendedor@gestion.local",req);
@@ -115,6 +115,75 @@ class VentaLocalClienteServiceTest {
         var b = ventas.confirmar("vendedor@gestion.local",req);
         assertEquals(a,b); assertEquals(90,producto.getStockActual());
     }
+    @Test void reintentoRecuperaImportesHistoricosAunqueCambieElPrecio() {
+        var req = request(cliente.getIdCliente());
+        var original = ventas.confirmar("vendedor@gestion.local", req);
+        // Simula una venta persistida con las reglas anteriores.
+        var pedido = pedidos.findById(original.idPedido()).orElseThrow();
+        pedido.setDescuentoMayorista(new BigDecimal("100.00"));
+        pedido.setDescuentoCliente(new BigDecimal("90.00"));
+        pedido.setTotal(new BigDecimal("810.00"));
+        var detalle = detalles.findByPedido_IdPedidoOrderByIdDetallePedidoAsc(pedido.getIdPedido()).getFirst();
+        detalle.setDescuentoAplicado(new BigDecimal("100.00"));
+        detalle.setSubtotal(new BigDecimal("900.00"));
+        producto.setPrecioVenta(new BigDecimal("222.22"));
+        cliente.setEstado(false);
+        pedidos.flush();
+
+        var recuperada = ventas.confirmar("vendedor@gestion.local", req);
+        assertEquals(original.idPedido(), recuperada.idPedido());
+        assertEquals(new BigDecimal("810.00"), recuperada.total());
+        assertEquals(new BigDecimal("100.00"), recuperada.descuentoMayorista());
+        assertEquals(new BigDecimal("90.00"), recuperada.descuentoCliente());
+        assertEquals(new BigDecimal("100.00"), recuperada.items().getFirst().precioUnitario());
+        assertEquals(new BigDecimal("900.00"), recuperada.items().getFirst().subtotal());
+        assertEquals(90, producto.getStockActual());
+    }
+
+    @Test void mismaOfertaRedondeadaEnOnlineYLocal() {
+        String email = asociarUsuarioOnline();
+        producto.setPrecioVenta(new BigDecimal("1.01"));
+        producto.setEnOferta(true);
+        producto.setPorcentajeDescuentoOferta(new BigDecimal("50.00"));
+        producto.setCantidadMinimaMayorista(2);
+        producto.setPorcentajeDescuentoMayorista(new BigDecimal("70.00"));
+        productos.flush();
+        int medio = medios.findAll().stream().filter(m -> m.getNombre().equals("Efectivo")).findFirst().orElseThrow().getIdMedioPago();
+        var compra = online.confirmar(email, new ConfirmarPedidoRequest(UUID.randomUUID(),
+                List.of(new ItemConfirmarPedidoRequest(producto.getIdProducto(), 3)), medio, MedioEntrega.RETIRO_LOCAL, null, null));
+        var local = ventas.confirmar("vendedor@gestion.local", new VentaLocalRequest(
+                List.of(new VentaLocalRequest.Item(producto.getIdProducto(), 3)), UUID.randomUUID(),
+                cliente.getIdCliente(), medio, EstadoPago.PAGADO, null));
+        assertEquals(new BigDecimal("1.53"), compra.total());
+        assertEquals(compra.total(), local.total());
+        assertEquals(new BigDecimal("1.50"), local.descuentoOferta());
+        assertEquals(new BigDecimal("0.00"), local.descuentoMayorista());
+        assertEquals(new BigDecimal("0.00"), local.descuentoCliente());
+        assertEquals(new BigDecimal("1.01"), local.items().getFirst().precioUnitario());
+    }
+
+    @Test void ventaConVariasLineasSumaElNetoConOfertasUnitarias() {
+        var oferta = new Producto();
+        oferta.setNombre("QA oferta de centavos");
+        oferta.setPrecioVenta(new BigDecimal("1.01"));
+        oferta.setStockActual(5);
+        oferta.setEnOferta(true);
+        oferta.setPorcentajeDescuentoOferta(new BigDecimal("50.00"));
+        productos.saveAndFlush(oferta);
+        int medio = medios.findAll().stream().filter(m -> m.getNombre().equals("Efectivo")).findFirst().orElseThrow().getIdMedioPago();
+
+        var venta = ventas.confirmar("vendedor@gestion.local", new VentaLocalRequest(
+                List.of(new VentaLocalRequest.Item(producto.getIdProducto(), 2),
+                        new VentaLocalRequest.Item(oferta.getIdProducto(), 3)), UUID.randomUUID(),
+                cliente.getIdCliente(), medio, EstadoPago.PAGADO, null));
+        assertEquals(new BigDecimal("203.03"), venta.subtotal());
+        assertEquals(new BigDecimal("1.50"), venta.descuentoOferta());
+        assertEquals(new BigDecimal("201.53"), venta.total());
+        assertEquals(2, venta.items().size());
+        assertEquals(98, producto.getStockActual());
+        assertEquals(2, oferta.getStockActual());
+    }
+
     @Test void mismaClaveOtroClienteSeRechaza() {
         var req = request(cliente.getIdCliente()); ventas.confirmar("vendedor@gestion.local",req);
         Cliente otro = new Cliente(); otro.setNombre("QA US25 otro"); otro = clientes.saveAndFlush(otro);

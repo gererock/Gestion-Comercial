@@ -76,11 +76,6 @@ public class ProductoService
             throw new IllegalArgumentException("La asignación de grupos de catálogo ya no está disponible");
         }
 
-        validarMayorista(
-                request.cantidadMinimaMayorista(),
-                request.porcentajeDescuentoMayorista()
-        );
-
         validarOferta(
                 request.enOferta(),
                 request.porcentajeDescuentoOferta()
@@ -241,12 +236,6 @@ public class ProductoService
                 );
 
 
-        validarMayorista(
-                request.cantidadMinimaMayorista(),
-                request.porcentajeDescuentoMayorista()
-        );
-
-
         validarOferta(
                 request.enOferta(),
                 request.porcentajeDescuentoOferta()
@@ -296,16 +285,6 @@ public class ProductoService
                     request.stockMinimo()
             );
         }
-
-
-        producto.setCantidadMinimaMayorista(
-                request.cantidadMinimaMayorista()
-        );
-
-
-        producto.setPorcentajeDescuentoMayorista(
-                request.porcentajeDescuentoMayorista()
-        );
 
 
         producto.setEnOferta(
@@ -455,35 +434,6 @@ public class ProductoService
                                         "No existe un producto con este ID"
                                 )
                 );
-    }
-
-
-    // =========================================
-    // MAYORISTA
-    // =========================================
-
-    private void validarMayorista(
-            Integer cantidadMinima,
-            java.math.BigDecimal porcentaje
-    ) {
-
-        boolean tieneCantidad =
-                cantidadMinima != null;
-
-        boolean tienePorcentaje =
-                porcentaje != null;
-
-
-        if (
-                tieneCantidad
-                        !=
-                tienePorcentaje
-        ) {
-
-            throw new IllegalArgumentException(
-                    "Para configurar descuento mayorista debe indicar cantidad mínima y porcentaje de descuento"
-            );
-        }
     }
 
 

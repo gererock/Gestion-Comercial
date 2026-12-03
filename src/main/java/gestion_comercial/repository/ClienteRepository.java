@@ -71,7 +71,7 @@ public interface ClienteRepository
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Cliente c WHERE c.idCliente = :idCliente")
-    Optional<Cliente> buscarPorIdParaModificarDescuento(
+    Optional<Cliente> buscarParaEdicionInterna(
             @Param("idCliente") Integer idCliente
     );
 

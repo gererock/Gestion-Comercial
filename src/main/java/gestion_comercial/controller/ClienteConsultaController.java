@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.math.BigDecimal;
 import org.springframework.security.core.Authentication;
 
 
@@ -52,10 +51,10 @@ public class ClienteConsultaController {
     }
 
     private record ClienteVendedor(Integer idCliente, String nombre, String apellido, String dni,
-                                   String telefono, String correo, Boolean estado, BigDecimal descuentoPorcentaje) {
+                                   String telefono, String correo, Boolean estado) {
         private static ClienteVendedor desde(ClienteConsultaResponse cliente) {
             return new ClienteVendedor(cliente.idCliente(), cliente.nombre(), cliente.apellido(), cliente.dni(),
-                    cliente.telefono(), cliente.correo(), cliente.estado(), cliente.descuentoPorcentaje());
+                    cliente.telefono(), cliente.correo(), cliente.estado());
         }
     }
 }

@@ -211,15 +211,7 @@
             "stockMinimo"
         );
 
-    const cantidadMinimaMayorista =
-        document.getElementById(
-            "cantidadMinimaMayorista"
-        );
 
-    const porcentajeMayorista =
-        document.getElementById(
-            "porcentajeMayorista"
-        );
 
     const enOferta =
         document.getElementById(
@@ -478,16 +470,6 @@
 
         stockMinimo.value =
             producto.stockMinimo ?? "";
-
-
-        cantidadMinimaMayorista.value =
-            producto.cantidadMinimaMayorista
-            ?? "";
-
-
-        porcentajeMayorista.value =
-            producto.porcentajeDescuentoMayorista
-            ?? "";
 
 
         enOferta.checked =
@@ -756,18 +738,6 @@
                 ),
 
 
-            cantidadMinimaMayorista:
-                valorEnteroONull(
-                    cantidadMinimaMayorista.value
-                ),
-
-
-            porcentajeDescuentoMayorista:
-                valorDecimalONull(
-                    porcentajeMayorista.value
-                ),
-
-
             enOferta:
                 enOferta.checked,
 
@@ -897,92 +867,6 @@
                 "El stock mínimo"
             )
         ) {
-
-            valido = false;
-        }
-
-
-        const tieneCantidadMayorista =
-            cantidadMinimaMayorista.value
-            !== "";
-
-
-        const tienePorcentajeMayorista =
-            porcentajeMayorista.value
-            !== "";
-
-
-        if (
-            tieneCantidadMayorista
-            !==
-            tienePorcentajeMayorista
-        ) {
-
-            if (!tieneCantidadMayorista) {
-
-                marcarError(
-                    cantidadMinimaMayorista,
-                    "errorCantidadMayorista",
-                    "Debés indicar la cantidad mínima."
-                );
-            }
-
-
-            if (!tienePorcentajeMayorista) {
-
-                marcarError(
-                    porcentajeMayorista,
-                    "errorPorcentajeMayorista",
-                    "Debés indicar el porcentaje."
-                );
-            }
-
-
-            valido = false;
-        }
-
-
-        if (
-            tieneCantidadMayorista
-            &&
-            (
-                !Number.isInteger(
-                    Number(
-                        cantidadMinimaMayorista.value
-                    )
-                )
-                ||
-                Number(
-                    cantidadMinimaMayorista.value
-                ) <= 0
-            )
-        ) {
-
-            marcarError(
-                cantidadMinimaMayorista,
-                "errorCantidadMayorista",
-                "La cantidad mínima debe ser un entero mayor a cero."
-            );
-
-
-            valido = false;
-        }
-
-
-        if (
-            tienePorcentajeMayorista
-            &&
-            !porcentajeValido(
-                porcentajeMayorista.value
-            )
-        ) {
-
-            marcarError(
-                porcentajeMayorista,
-                "errorPorcentajeMayorista",
-                "El porcentaje debe ser mayor a 0 y menor o igual a 100."
-            );
-
 
             valido = false;
         }

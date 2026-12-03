@@ -1,6 +1,5 @@
 package gestion_comercial.dto.response;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record ClienteActualizacionResponse(
@@ -12,13 +11,6 @@ public record ClienteActualizacionResponse(
         String correo,
         Boolean estado,
         String razonSocial,
-        String cuit,
-        String condicionIva,
-        String direccionFacturacion,
-        String localidadFacturacion,
-        String provinciaFacturacion,
-        BigDecimal descuentoPorcentaje,
-        String notaInterna,
         LocalDateTime fechaAlta,
         String mensaje
 ) {

@@ -36,7 +36,7 @@ public class DescuentoClienteService
         }
 
         Cliente cliente = clienteRepository
-                .buscarPorIdParaModificarDescuento(idCliente)
+                .buscarParaEdicionInterna(idCliente)
                 .orElseThrow(() -> new DescuentoClienteException(
                         HttpStatus.NOT_FOUND,
                         "El cliente indicado no existe"

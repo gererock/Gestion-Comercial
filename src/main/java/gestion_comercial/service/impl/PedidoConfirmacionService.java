@@ -165,7 +165,7 @@ public class PedidoConfirmacionService {
                 );
             }
 
-            Linea linea = calcularLineaOnline(producto, cantidad);
+            Linea linea = calcularLinea(producto, cantidad);
             lineas.add(linea);
 
             subtotal = subtotal.add(linea.bruto());

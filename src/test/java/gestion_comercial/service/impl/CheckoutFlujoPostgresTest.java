@@ -337,6 +337,18 @@ class CheckoutFlujoPostgresTest {
         producto.setStockActual(2);
         productos.saveAndFlush(producto);
         int id = confirmarParaGestion(comprador, producto, entrega, envio ? direccion(comprador) : null);
+        // Persiste la reserva del checkout antes de preparar el importe legado por SQL.
+        em.flush();
+        sql.update("""
+                update pedidos set descuento_mayorista=90, descuento_cliente=50, total=subtotal-140
+                where id_pedido=?
+                """, id);
+        sql.update("""
+                update detalle_pedido set descuento_aplicado=90, subtotal=precio_unitario*cantidad-90
+                where id_pedido=?
+                """, id);
+        var importesLegados = importesPersistidos(id);
+        em.clear();
         String vendedor = tokenOperador("vendedor");
         String admin = tokenOperador("admin");
         String ruta = "/api/vendedor/pedidos/" + id;
@@ -358,6 +370,7 @@ class CheckoutFlujoPostgresTest {
         cambiar(ruta + "/aprobar", admin, null, 409);
         cambiar(ruta + "/cancelar", admin, null, 409);
         assertEquals("ACTIVA", estadoReservaGestion(id));
+        assertEquals(importesLegados, importesPersistidos(id));
         verificarMisPedidos(comprador, id, "CONFIRMADO", "PENDIENTE");
 
         String[] pasos = envio ? new String[]{"EN_PREPARACION", "LISTO_PARA_ENVIAR", "ENVIADO", "ENTREGADO"}
@@ -377,6 +390,7 @@ class CheckoutFlujoPostgresTest {
         cambiar(ruta + "/cancelar", vendedor, null, 409);
         em.flush();
         assertEquals("CONSUMIDA", estadoReservaGestion(id));
+        assertEquals(importesLegados, importesPersistidos(id));
         assertNotNull(sql.queryForObject("select r.fecha_cierre from reservas_stock r join detalle_pedido d "
                 + "using(id_detalle_pedido) where d.id_pedido=?", java.sql.Timestamp.class, id));
         assertEquals(0, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, producto.getIdProducto()));
@@ -397,8 +411,18 @@ class CheckoutFlujoPostgresTest {
         em.flush();
         assertEquals(fecha, sql.queryForObject("select fecha_actualizacion from pedidos where id_pedido=?", java.sql.Timestamp.class, id));
         verificarMisPedidos(comprador, id, "ENTREGADO", "PAGADO");
+        assertEquals(importesLegados, importesPersistidos(id));
         cambiar(ruta + "/pago", vendedor, "{\"estadoPago\":\"PENDIENTE\"}", 200);
         verificarMisPedidos(comprador, id, "ENTREGADO", "PENDIENTE");
+    }
+
+    private Object importesPersistidos(int id) {
+        return sql.queryForList("""
+                select p.subtotal as bruto,p.total,p.descuento_oferta,p.descuento_mayorista,p.descuento_cliente,
+                       d.precio_unitario,d.costo_unitario,d.descuento_aplicado,d.subtotal
+                from pedidos p join detalle_pedido d using(id_pedido)
+                where id_pedido=? order by d.id_detalle_pedido
+                """, id);
     }
 
     @Test
@@ -506,7 +530,7 @@ class CheckoutFlujoPostgresTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                     .andExpect(jsonPath("$[0].idCliente").value(comprador.cliente()))
                     .andExpect(jsonPath("$[0].estado").value(true))
-                    .andExpect(jsonPath("$[0].descuentoPorcentaje").value(12.5))
+                    .andExpect(jsonPath("$[0].descuentoPorcentaje").doesNotHaveJsonPath())
                     .andExpect(jsonPath("$[0].razonSocial").doesNotHaveJsonPath())
                     .andExpect(jsonPath("$[0].notaInterna").doesNotHaveJsonPath());
         }
@@ -518,7 +542,8 @@ class CheckoutFlujoPostgresTest {
         String detalle = ruta + "/" + comprador.cliente();
         mvc.perform(get(detalle).header("Authorization", admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.razonSocial").value("Fiscal QA"))
-                .andExpect(jsonPath("$.notaInterna").value("Nota privada QA"));
+                .andExpect(jsonPath("$.notaInterna").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.descuentoPorcentaje").doesNotHaveJsonPath());
         mvc.perform(get(ruta + "/" + Integer.MAX_VALUE).header("Authorization", vendedor))
                 .andExpect(status().isNotFound());
         mvc.perform(put("/api/admin/clientes/" + comprador.cliente()).header("Authorization", vendedor)
@@ -675,7 +700,8 @@ class CheckoutFlujoPostgresTest {
                 "subtotal":1,"total":1,"idMedioPago":%d,"estadoPago":"PAGADO","claveOperacion":"%s"}
                 """.formatted(otro.getIdProducto(), pago, UUID.randomUUID());
         mvc.perform(post(ruta).header("Authorization", vendedor).contentType("application/json").content(cuerpo))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(32000))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(40000))
+                .andExpect(jsonPath("$.descuentoMayorista").value(0))
                 .andExpect(jsonPath("$.items[0].precioUnitario").value(20000));
     }
 

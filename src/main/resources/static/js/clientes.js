@@ -444,8 +444,6 @@
 
         if (Auth.obtenerRol() === 'ADMINISTRADOR') {
             article.appendChild(crearDato('Razón social', cliente.razonSocial || 'No informada'));
-            article.appendChild(crearDato('Descuento', obtenerDescuento(cliente)));
-            article.appendChild(crearDato('Nota interna', cliente.notaInterna ? 'Sí' : 'No'));
         }
 
         const acciones =
@@ -503,58 +501,11 @@
             );
 
 
-            if (
-                cliente.estado === true
-            ) {
-
-                const enlaceDescuento =
-                    document.createElement(
-                        'a'
-                    );
-
-
-                enlaceDescuento.className =
-                    'btn btn-light';
-
-                enlaceDescuento.textContent =
-                    'Gestionar descuento';
-
-                enlaceDescuento.href =
-                    `/admin/cliente-descuento.html?id=${cliente.idCliente}`;
-
-
-                acciones.appendChild(
-                    enlaceDescuento
-                );
-            }
-
-
-            if (
-                cliente.estado === true
-                &&
-                !cliente.idUsuario
-            ) {
-
-                const enlaceAsociar =
-                    document.createElement(
-                        'a'
-                    );
-
-
-                enlaceAsociar.className =
-                    'btn btn-light';
-
-                enlaceAsociar.textContent =
-                    'Asociar usuario';
-
-                enlaceAsociar.href =
-                    `/admin/cliente-asociar-usuario.html?idCliente=${cliente.idCliente}`;
-
-
-                acciones.appendChild(
-                    enlaceAsociar
-                );
-            }
+            const historial = document.createElement('a');
+            historial.className = 'btn btn-light';
+            historial.textContent = 'Historial de compras';
+            historial.href = '/vendedor/cliente-historial.html?idCliente=' + cliente.idCliente;
+            acciones.appendChild(historial);
         }
 
 
@@ -634,30 +585,6 @@
         return completo
             ||
             `Cliente #${cliente.idCliente}`;
-    }
-
-
-    function obtenerDescuento(
-            cliente
-    ) {
-
-        const descuento =
-            Number(
-                cliente.descuentoPorcentaje
-            );
-
-
-        if (
-            !Number.isFinite(descuento)
-            ||
-            descuento <= 0
-        ) {
-
-            return 'Sin descuento';
-        }
-
-
-        return `${descuento}%`;
     }
 
 

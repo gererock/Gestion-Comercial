@@ -27,10 +27,6 @@ public record ProductoResponse(
 
         Integer stockMinimo,
 
-        Integer cantidadMinimaMayorista,
-
-        BigDecimal porcentajeDescuentoMayorista,
-
         Boolean enOferta,
 
         BigDecimal porcentajeDescuentoOferta,

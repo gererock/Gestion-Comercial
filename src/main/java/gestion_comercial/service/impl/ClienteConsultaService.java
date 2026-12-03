@@ -150,20 +150,6 @@ public class ClienteConsultaService
 
                 cliente.getRazonSocial(),
 
-                cliente.getCuit(),
-
-                cliente.getCondicionIva(),
-
-                cliente.getDireccionFacturacion(),
-
-                cliente.getLocalidadFacturacion(),
-
-                cliente.getProvinciaFacturacion(),
-
-                cliente.getDescuentoPorcentaje(),
-
-                cliente.getNotaInterna(),
-
                 cliente.getFechaAlta(),
 
                 cliente.getUsuario() == null

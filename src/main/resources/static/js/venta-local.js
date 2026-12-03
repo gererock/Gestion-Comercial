@@ -8,17 +8,18 @@ const lineas=new Map(); let guardando=false, pendiente=null, confirmada=false, v
 const moneda=n=>Number(n).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
 const entero=v=>/^[0-9]+$/.test(String(v)) && Number.isSafeInteger(Number(v)) && Number(v)>0 && Number(v)<=2147483647;
 const nodo=(tag,text,clase)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(clase)n.className=clase;return n;};
-function calculo(p,cantidad){const bruto=Math.round(Number(p.precioVenta)*cantidad*100)/100;let porcentaje=0,tipo='Sin descuento';
-if(p.enOferta){porcentaje=Number(p.porcentajeDescuentoOferta);tipo='Oferta';}
-else if(p.cantidadMinimaMayorista!=null && cantidad>=p.cantidadMinimaMayorista){porcentaje=Number(p.porcentajeDescuentoMayorista);tipo='Mayorista';}
-const descuento=Math.round(bruto*porcentaje)/100;return {bruto,descuento,neto:bruto-descuento,tipo};}
+function calculo(producto,cantidad){
+ const base=Math.round(Number(producto.precioVenta)*100);
+ const efectivo=Math.round(Number(producto.precioEfectivo)*100);
+ return {bruto:base*cantidad,descuento:(base-efectivo)*cantidad,neto:efectivo*cantidad,tipo:efectivo<base?'Oferta':'Sin descuento'};
+}
 function bloquear(){return guardando || !!pendiente || confirmada;}
 const cantidadValida = linea => entero(linea.cantidad) && Number(linea.cantidad) <= linea.p.stockActual;
 function actualizar(){$('lineas').replaceChildren();
 for(const [id,l] of lineas){const card=nodo('div',undefined,'producto'),desc=nodo('div',undefined,'descripcion');
-desc.append(nodo('strong',l.p.nombre),nodo('p','ID '+id+' · Stock: '+l.p.stockActual+' · Unitario: '+moneda(l.p.precioVenta)));
+desc.append(nodo('strong',l.p.nombre),nodo('p','ID '+id+' · Stock: '+l.p.stockActual+' · Unitario efectivo: '+moneda(l.p.precioEfectivo)));
 const valido=cantidadValida(l);
-if(valido){const c=calculo(l.p,Number(l.cantidad));desc.append(nodo('p',c.tipo+': '+moneda(c.descuento)+' · Subtotal: '+moneda(c.neto)));}
+if(valido){const c=calculo(l.p,Number(l.cantidad));desc.append(nodo('p',c.tipo+': '+moneda(c.descuento/100)+' · Subtotal: '+moneda(c.neto/100)));}
 else desc.append(nodo('p','Ingresá una cantidad entera entre 1 y '+l.p.stockActual));
 const label=nodo('label','Cantidad');const input=nodo('input');input.id='cantidad-'+id;label.htmlFor=input.id;input.type='text';input.inputMode='numeric';input.value=l.cantidad;input.disabled=bloquear();input.setAttribute('aria-invalid',String(!valido));
 input.addEventListener('input',()=>{
@@ -26,7 +27,7 @@ input.addEventListener('input',()=>{
  const valido=cantidadValida(l);
  input.setAttribute('aria-invalid',String(!valido));
  const c=valido?calculo(l.p,Number(l.cantidad)):null;
- desc.lastElementChild.textContent=c?c.tipo+': '+moneda(c.descuento)+' · Subtotal: '+moneda(c.neto):'Ingresá una cantidad entera entre 1 y '+l.p.stockActual;
+ desc.lastElementChild.textContent=c?c.tipo+': '+moneda(c.descuento/100)+' · Subtotal: '+moneda(c.neto/100):'Ingresá una cantidad entera entre 1 y '+l.p.stockActual;
  actualizarResumen();
 });
 const quitar=nodo('button','Eliminar');quitar.disabled=bloquear();quitar.onclick=()=>{lineas.delete(id);actualizar();};
@@ -122,13 +123,15 @@ function mostrarComprobante(venta) {
  $('numero').textContent = 'Número interno: ' + venta.numeroPedido;
  $('detalleFinal').replaceChildren();
  for (const item of venta.items) $('detalleFinal').append(nodo('p', item.nombre + ' × ' + item.cantidad
-  + ' · Unitario: ' + moneda(item.precioUnitario) + ' · Descuento: ' + moneda(item.descuentoAplicado)
+  + ' · Precio base: ' + moneda(item.precioUnitario) + ' · Descuento: ' + moneda(item.descuentoAplicado)
   + ' · Subtotal: ' + moneda(item.subtotal)));
+ if (Number(venta.descuentoMayorista) > 0) $('detalleFinal').append(nodo('p', 'Descuento mayorista registrado: ' + moneda(venta.descuentoMayorista)));
+ if (Number(venta.descuentoCliente) > 0) $('detalleFinal').append(nodo('p', 'Descuento de cliente registrado: ' + moneda(venta.descuentoCliente)));
  $('clienteFinal').textContent = venta.cliente
   ? 'Cliente: ' + [venta.cliente.nombre, venta.cliente.apellido].filter(Boolean).join(' ') : 'Consumidor final';
  $('pagoFinal').textContent = 'Medio: ' + venta.medioPago.nombre + ' · Estado: ' + venta.estadoPago;
  $('descripcionPagoFinal').textContent = venta.descripcionPago || '';
- $('descuentoClienteFinal').textContent = 'Descuento cliente confirmado: ' + moneda(venta.descuentoCliente);
+
  $('totalFinal').textContent = 'Total confirmado: ' + moneda(venta.total);
 }
 
@@ -141,22 +144,17 @@ $('nueva').onclick = () => {
 };
 
 function actualizarResumen(){
- let bruto=0,oferta=0,mayorista=0,neto=0,valida=lineas.size>0;
- for(const l of lineas.values()){
-  const correcta=cantidadValida(l);
+ let bruto=0,oferta=0,neto=0,valida=lineas.size>0;
+ for(const linea of lineas.values()){
+  const correcta=cantidadValida(linea);
   valida=valida&&correcta;
   if(!correcta)continue;
-  const c=calculo(l.p,Number(l.cantidad));bruto+=c.bruto;neto+=c.neto;
-  if(c.tipo==='Oferta')oferta+=c.descuento;
-  if(c.tipo==='Mayorista')mayorista+=c.descuento;
+  const importe=calculo(linea.p,Number(linea.cantidad));
+  bruto+=importe.bruto;oferta+=importe.descuento;neto+=importe.neto;
  }
- const porcentaje=Number(clienteSeleccionado?.descuentoPorcentaje??0);
- const descuento=Math.round(neto*porcentaje)/100;
- $('subtotalBruto').textContent=moneda(bruto);
- $('descuentoOferta').textContent=moneda(oferta);
- $('descuentoMayorista').textContent=moneda(mayorista);
- $('descuentoCliente').textContent=moneda(descuento)+' ('+porcentaje+'%)';
- $('total').textContent='Total estimado: '+moneda(neto-descuento);
+ $('subtotalBruto').textContent=moneda(bruto/100);
+ $('descuentoOferta').textContent=moneda(oferta/100);
+ $('total').textContent='Total estimado: '+moneda(neto/100);
  $('confirmar').disabled=guardando||confirmada||!valida||(!pendiente&&!pagoValido());
 }
 function actualizarCliente(){
@@ -168,7 +166,7 @@ function actualizarCliente(){
   for(const [etiqueta,valor]of [['DNI',c.dni],['Teléfono',c.telefono],['Correo',c.correo]]){
    if(valor)contenedor.append(nodo('p',etiqueta+': '+valor));
   }
-  contenedor.append(nodo('p','Descuento cliente: '+Number(c.descuentoPorcentaje??0)+'%'));
+
  }
  $('buscarCliente').textContent=clienteSeleccionado?'Cambiar cliente':'Buscar cliente';
  $('buscarCliente').disabled=bloquear();$('quitarCliente').hidden=!clienteSeleccionado;$('quitarCliente').disabled=bloquear();
@@ -208,7 +206,7 @@ $('busquedaClientes').onsubmit=async event=>{
    for(const [etiqueta,valor]of [['DNI',c.dni],['Teléfono',c.telefono],['Correo',c.correo]]){
     if(valor)descripcion.append(nodo('p',etiqueta+': '+valor));
    }
-   descripcion.append(nodo('p','Descuento: '+Number(c.descuentoPorcentaje??0)+'%'));
+
    if(!c.estado)descripcion.append(nodo('p','Cliente inactivo','inactivo'));
    const seleccionar=nodo('button',c.estado?'Seleccionar cliente':'Cliente inactivo');seleccionar.type='button';
    seleccionar.dataset.activo=String(c.estado===true);seleccionar.disabled=c.estado!==true||bloquear();

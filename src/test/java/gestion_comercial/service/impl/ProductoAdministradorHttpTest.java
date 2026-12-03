@@ -186,7 +186,7 @@ class ProductoAdministradorHttpTest {
         int id = jdbc.queryForObject("insert into productos(nombre, precio_venta, stock_actual) values (?, 150, 8) returning id_producto",
                 Integer.class, "Producto concurrente " + UUID.randomUUID());
         var cambio = new ProductoUpdateRequest("Producto editado", null, null, null, null, null,
-                new BigDecimal("220"), null, 2, null, null, false, null, EstadoProducto.ACTIVO, true);
+                new BigDecimal("220"), null, 2, false, null, EstadoProducto.ACTIVO, true);
         var stockBloqueado = new CountDownLatch(1);
         var liberarStock = new CountDownLatch(1);
         var edicionIniciada = new CountDownLatch(1);
