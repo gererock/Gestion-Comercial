@@ -3,7 +3,6 @@ package gestion_comercial.service.impl;
 import gestion_comercial.entity.Producto;
 import gestion_comercial.mapper.ProductoConsultaMapper;
 import gestion_comercial.repository.CategoriaRespository;
-import gestion_comercial.repository.GrupoCatalogoRepository;
 import gestion_comercial.repository.MarcaRespository;
 import gestion_comercial.repository.ProductoRepository;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,7 @@ class ProductoConsultaServiceTest {
     void listadoSinProductosDevuelveUnaListaVacia() {
         var repositorio = mock(ProductoRepository.class);
         var servicio = new ProductoService(repositorio, mock(CategoriaRespository.class),
-                mock(MarcaRespository.class), mock(GrupoCatalogoRepository.class));
+                mock(MarcaRespository.class));
         when(repositorio.consultar(null, "", null, null, null, false)).thenReturn(List.of());
 
         assertEquals(List.of(), servicio.consultar(null, null, null, null, null, null));

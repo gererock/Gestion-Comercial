@@ -151,28 +151,8 @@ public class SecurityConfig {
                                         )
 
 
-                                        // =========================
-                                        // GRUPOS DE CATÁLOGO
-                                        // =========================
-
-                                        .requestMatchers(
-                                                HttpMethod.GET,
-                                                "/api/grupos-catalogo",
-                                                "/api/grupos-catalogo/**"
-                                        )
-                                        .hasAnyRole(
-                                                "ADMINISTRADOR",
-                                                "VENDEDOR"
-                                        )
-
-
-                                        .requestMatchers(
-                                                "/api/grupos-catalogo",
-                                                "/api/grupos-catalogo/**"
-                                        )
-                                        .hasRole(
-                                                "ADMINISTRADOR"
-                                        )
+                                        .requestMatchers("/api/grupos-catalogo", "/api/grupos-catalogo/**")
+                                        .denyAll()
 
 
                                         // =========================

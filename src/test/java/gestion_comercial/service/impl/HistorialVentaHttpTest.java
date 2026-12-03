@@ -187,11 +187,19 @@ class HistorialVentaHttpTest {
         assertEquals(antes,snapshot("pedidos"));assertEquals(items,snapshot("detalle_pedido"));
     }
     @Test void cambioPrecioActualNoCambiaPrecioHistorico()throws Exception{
-        jdbc.update("update productos set precio_venta=999 where id_producto=?",producto.getIdProducto());
-        try{mvc.perform(get(path(0)).header("Authorization",auth())).andExpect(status().isOk())
+        try {
+            mvc.perform(put("/api/productos/{id}", producto.getIdProducto()).header("Authorization", auth())
+                    .contentType("application/json").content("""
+                    {"nombre":"Producto con precio actualizado","precioVenta":999,"enOferta":false,
+                     "estado":"ACTIVO","publicadoOnline":false}
+                    """)).andExpect(status().isOk()).andExpect(jsonPath("$.precioVenta").value(999));
+            mvc.perform(get(path(0)).header("Authorization",auth())).andExpect(status().isOk())
             .andExpect(jsonPath("$.productos[0].precioUnitario").value(100.00)).andExpect(jsonPath("$.productos[0].subtotal").value(190.00))
-            .andExpect(jsonPath("$.total").value(220.00));}
-        finally{jdbc.update("update productos set precio_venta=100 where id_producto=?",producto.getIdProducto());}
+            .andExpect(jsonPath("$.total").value(220.00));
+        } finally {
+            jdbc.update("update productos set nombre=?, precio_venta=100 where id_producto=?",
+                    producto.getNombre(), producto.getIdProducto());
+        }
     }
     @Test void servidorHttpRealLoginYAmbosEndpointsPorRol()throws Exception{
         try(var client=HttpClient.newHttpClient()){
@@ -203,33 +211,18 @@ class HistorialVentaHttpTest {
                 var matcher=java.util.regex.Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"").matcher(response.body());assertTrue(matcher.find(),"Login sin token");
                 String bearer=matcher.group(1);
 
-                for(String ruta:List.of("/api/productos","/api/grupos-catalogo","/api/vendedor/pedidos/pendientes")){
+                for(String ruta:List.of("/api/productos","/api/vendedor/pedidos/pendientes")){
                     var consulta=HttpRequest.newBuilder(URI.create("http://localhost:"+port+ruta))
                             .header("Authorization","Bearer "+bearer).GET().build();
                     assertEquals(rol.equals("CLIENTE")?403:200,
                             client.send(consulta,HttpResponse.BodyHandlers.discarding()).statusCode());
                 }
-                String grupo="QA E2E "+UUID.randomUUID();
-                try {
-                    var alta=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/grupos-catalogo"))
-                            .header("Authorization","Bearer "+bearer).header("Content-Type","application/json")
-                            .POST(HttpRequest.BodyPublishers.ofString("{\"nombreVisible\":\""+grupo+"\"}")).build();
-                    assertEquals(rol.equals("ADMINISTRADOR")?201:403,
-                            client.send(alta,HttpResponse.BodyHandlers.discarding()).statusCode());
-                    if (rol.equals("ADMINISTRADOR")) {
-                        int id=jdbc.queryForObject("select id_grupo_catalogo from grupos_catalogo where nombre_visible=?",
-                                Integer.class,grupo);
-                        for(String accion:List.of("desactivar","activar")) {
-                            var cambio=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/grupos-catalogo/"+id+"/"+accion))
-                                    .header("Authorization","Bearer "+bearer)
-                                    .method("PATCH",HttpRequest.BodyPublishers.noBody()).build();
-                            assertEquals(200,client.send(cambio,HttpResponse.BodyHandlers.discarding()).statusCode());
-                            assertEquals(accion.equals("activar"),jdbc.queryForObject(
-                                    "select activo from grupos_catalogo where id_grupo_catalogo=?",Boolean.class,id));
-                        }
-                    }
-                } finally {
-                    jdbc.update("delete from grupos_catalogo where nombre_visible=?",grupo);
+                for (String metodo : List.of("GET", "POST", "PUT", "PATCH")) {
+                    String sufijo = metodo.equals("PUT") ? "/1" : metodo.equals("PATCH") ? "/1/activar" : "";
+                    var retiro = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/grupos-catalogo" + sufijo))
+                            .header("Authorization", "Bearer " + bearer)
+                            .method(metodo, HttpRequest.BodyPublishers.noBody()).build();
+                    assertEquals(403, client.send(retiro, HttpResponse.BodyHandlers.discarding()).statusCode());
                 }
                 for(String path:List.of("/api/admin/ventas",path(0),path(2))){
                     var req=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).header("Authorization","Bearer "+bearer).GET().build();

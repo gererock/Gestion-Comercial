@@ -625,11 +625,14 @@
         );
 
 
-        agregarCelda(
-            fila,
-            "Producto",
-            producto.nombre
-        );
+        agregarCelda(fila, "Producto", producto.nombre);
+        if (esAdministrador()) {
+            const editar = document.createElement("a");
+            editar.href = "/editar-producto.html?id=" + producto.idProducto;
+            editar.textContent = "Editar";
+            editar.setAttribute("aria-label", "Editar " + producto.nombre);
+            fila.lastElementChild.append(" ", editar);
+        }
 
 
         agregarCelda(

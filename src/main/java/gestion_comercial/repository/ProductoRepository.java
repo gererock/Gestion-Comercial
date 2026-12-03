@@ -189,4 +189,7 @@ public interface ProductoRepository
                 @Param("idProducto") Integer idProducto
         );
 
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p from Producto p where p.idProducto = :id")
+        Optional<Producto> buscarParaModificar(@Param("id") Integer id);
 }

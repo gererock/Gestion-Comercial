@@ -12,9 +12,6 @@
     const API_MARCAS =
         "/api/marcas?activa=true";
 
-    const API_GRUPOS =
-        "/api/grupos-catalogo?activo=true";
-
 
     let guardando = false;
 
@@ -110,10 +107,6 @@
             "marca"
         );
 
-    const grupoCatalogo =
-        document.getElementById(
-            "grupoCatalogo"
-        );
 
     const precioCosto =
         document.getElementById(
@@ -244,8 +237,7 @@
 
             const [
                 categorias,
-                marcas,
-                grupos
+                marcas
             ] =
                 await Promise.all([
                     obtenerOpciones(
@@ -253,9 +245,6 @@
                     ),
                     obtenerOpciones(
                         API_MARCAS
-                    ),
-                    obtenerOpciones(
-                        API_GRUPOS
                     )
                 ]);
 
@@ -275,15 +264,6 @@
                 "id_marca",
                 "nombre",
                 "Sin marca"
-            );
-
-
-            cargarSelect(
-                grupoCatalogo,
-                grupos,
-                "idGrupoCatalogo",
-                "nombreVisible",
-                "Sin grupo"
             );
 
 
@@ -522,11 +502,6 @@
             idMarca:
                 valorEnteroONull(
                     marca.value
-                ),
-
-            idGrupoCatalogo:
-                valorEnteroONull(
-                    grupoCatalogo.value
                 ),
 
             precioCosto:
@@ -997,7 +972,6 @@
 
         marca.value = "";
 
-        grupoCatalogo.value = "";
 
         estado.value = "ACTIVO";
 
