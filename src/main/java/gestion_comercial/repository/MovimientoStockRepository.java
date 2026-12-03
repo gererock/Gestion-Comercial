@@ -14,6 +14,12 @@ import java.util.Optional;
 public interface MovimientoStockRepository
         extends JpaRepository<MovimientoStock, Integer> {
 
+    // Serializa la misma clave incluso cuando las solicitudes afectan productos distintos.
+    @Query(value = """
+            SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:clave, 37234))
+            """, nativeQuery = true)
+    int bloquearClaveOperacion(@Param("clave") String clave);
+
     Optional<MovimientoStock> findByClaveOperacion(
             String claveOperacion
     );

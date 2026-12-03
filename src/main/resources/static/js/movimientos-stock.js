@@ -153,6 +153,8 @@
         agregarCelda(fila, 'Cantidad', `${signo}${movimiento.cantidad}`, clase);
         agregarCelda(fila, 'Stock anterior', movimiento.stockAnterior);
         agregarCelda(fila, 'Stock posterior', movimiento.stockPosterior);
+        agregarCelda(fila, 'Observación', movimiento.observacion || '—');
+        agregarCelda(fila, 'Clave de operación', movimiento.claveOperacion || '—');
         return fila;
     }
 

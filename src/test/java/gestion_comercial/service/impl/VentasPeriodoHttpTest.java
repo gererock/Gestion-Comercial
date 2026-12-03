@@ -132,7 +132,10 @@ class VentasPeriodoHttpTest {
 
     @Test
     void sinVentasValidasDevuelveCeros() throws Exception {
-        Assumptions.assumeTrue(dia().equals(Totales.CERO), "Ya hay ventas válidas del día en la base de test");
+        // Los pedidos de otras pruebas quedan fuera sin modificar la tabla pública.
+        jdbc.execute("CREATE TEMP TABLE pedidos (LIKE public.pedidos INCLUDING ALL) ON COMMIT DROP");
+        jdbc.execute("SET LOCAL search_path TO pg_temp, public");
+        assertEquals(Totales.CERO, dia());
         crear(hoy.atTime(8, 0), CANCELADO, PAGADO, LOCAL, null, "80.00");
         crear(hoy.atTime(8, 0), PENDIENTE_APROBACION, PAGADO, LOCAL, null, "90.00");
         assertEquals(Totales.CERO, dia());

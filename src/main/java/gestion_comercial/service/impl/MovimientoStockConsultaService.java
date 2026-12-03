@@ -213,7 +213,9 @@ public class MovimientoStockConsultaService
                 movimiento.getCantidad(),
                 movimiento.getStockAnterior(),
                 movimiento.getStockPosterior(),
-                movimiento.getFecha()
+                movimiento.getFecha(),
+                movimiento.getObservacion(),
+                movimiento.getClaveOperacion()
         );
     }
 

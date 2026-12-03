@@ -33,6 +33,9 @@ public record ReposicionStockRequest(
                 regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
                 message = "La identificación de la operación no es válida"
         )
-        String claveOperacion
+        String claveOperacion,
+
+        @Size(max = 500, message = "La observación no puede superar los 500 caracteres")
+        String observacion
 ) {
 }

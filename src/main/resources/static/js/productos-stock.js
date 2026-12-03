@@ -143,6 +143,9 @@
             if (esAdministrador()) {
                 document.getElementById("filtroMarca").classList.remove("oculto");
                 cargas.push(cargarMarcas());
+                stock.add(new Option("Sin stock", "SIN_STOCK"));
+                stock.add(new Option("Límite mínimo", "LIMITE_MINIMO"));
+                if (new URLSearchParams(location.search).get("stock") === "bajo") stock.value = "bajo";
             }
             await Promise.all(cargas);
 
@@ -457,7 +460,11 @@
             const response = await Auth.fetchAutenticado(url);
             if (!response) return;
             if (!response.ok) throw new Error(await obtenerMensajeError(response));
-            renderizarProductos(await response.json());
+            const productos = await response.json();
+            const estadoStock = stock.value;
+            renderizarProductos(esAdministrador() && ["SIN_STOCK", "LIMITE_MINIMO"].includes(estadoStock)
+                ? productos.filter(producto => producto.estadoStock === estadoStock)
+                : productos);
         } catch (error) {
             contenedorTabla.classList.add("oculto");
             estadoVacio.classList.add("oculto");

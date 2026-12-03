@@ -13,6 +13,7 @@ public record ReposicionStockResponse(
         Integer stockAnterior,
         Integer stockPosterior,
         LocalDateTime fecha,
+        String observacion,
         String mensaje
 ) {
 }

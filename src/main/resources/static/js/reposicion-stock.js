@@ -3,7 +3,7 @@
     'use strict';
 
     const API_PRODUCTOS = '/api/productos';
-    const API_REPOSICIONES = '/api/admin/stock/reposiciones';
+    const API_STOCK = '/api/admin/stock';
     const CANTIDAD_MAXIMA = 1000000;
 
     if (!Auth.requerirRol('ADMINISTRADOR')) {
@@ -24,7 +24,11 @@
     const resultadoReposicion = document.getElementById('resultadoReposicion');
 
     let productoSeleccionado = null;
-    let claveOperacion = null;
+    const tipo = document.getElementById('tipoOperacion');
+    const observacion = document.getElementById('observacion');
+    const cancelar = document.getElementById('btnCancelar');
+    const clavePendiente = 'gestion-stock-pendiente:' + Auth.obtenerUsuario().idUsuario;
+    let pendiente = JSON.parse(sessionStorage.getItem(clavePendiente) || 'null');
     let registrando = false;
 
     iniciar();
@@ -39,6 +43,18 @@
         document.getElementById('btnCancelar').addEventListener('click', cancelarSeleccion);
         formBuscar.addEventListener('submit', buscarProductos);
         formReposicion.addEventListener('submit', registrarReposicion);
+        formReposicion.addEventListener('input', actualizarEstimacion);
+        tipo.addEventListener('change', actualizarEstimacion);
+        if (pendiente) {
+            seleccionarProducto(pendiente.producto);
+            tipo.value = pendiente.tipo;
+            cantidad.value = pendiente.datos.cantidad;
+            observacion.value = pendiente.datos.observacion || '';
+            actualizarEstimacion();
+            actualizarControles();
+            mostrarError('Hay una operación sin respuesta confirmada. Reintentá con los datos originales.');
+            return;
+        }
         const idProductoInicial = obtenerProductoInicial();
 
         if (idProductoInicial) {
@@ -169,15 +185,17 @@
     }
 
     function seleccionarProducto(producto) {
+        if (registrando || (pendiente && producto !== pendiente.producto)) return;
         productoSeleccionado = producto;
-        claveOperacion = null;
-        cantidad.value = '';
+        formReposicion.reset();
         resultadoReposicion.classList.add('oculto');
         ocultarMensaje();
 
         document.getElementById('productoSeleccionado').textContent = producto.nombre;
         document.getElementById('productoId').textContent = `ID ${producto.idProducto}`;
         document.getElementById('stockActual').textContent = producto.stockActual;
+        document.getElementById('stockMinimo').textContent = producto.stockMinimo;
+        actualizarEstimacion();
 
         const estado = document.getElementById('productoEstado');
         estado.textContent = textoEstado(producto.estado);
@@ -188,60 +206,99 @@
         cantidad.focus({ preventScroll: true });
     }
 
+    function actualizarEstimacion() {
+        const esAjuste = tipo.value !== 'REPOSICION';
+        document.getElementById('etiquetaObservacion').textContent = esAjuste
+            ? 'Motivo del ajuste (obligatorio)' : 'Observación (opcional)';
+        observacion.required = esAjuste;
+        const valido = productoSeleccionado && !validarCantidad(cantidad.value);
+        const signo = tipo.value === 'NEGATIVO' ? -1 : 1;
+        document.getElementById('stockEstimado').textContent = valido
+            ? Number(productoSeleccionado.stockActual) + signo * Number(cantidad.value) : '—';
+    }
+
+    function actualizarControles() {
+        const bloquearDatos = registrando || pendiente !== null;
+        for (const control of [tipo, cantidad, observacion, cancelar]) control.disabled = bloquearDatos;
+        btnConfirmar.disabled = registrando;
+        btnConfirmar.textContent = registrando ? 'Registrando…'
+            : pendiente ? 'Reintentar operación' : 'Confirmar operación';
+    }
+
+    function limpiarPendiente() {
+        sessionStorage.removeItem(clavePendiente);
+        pendiente = null;
+    }
+
     async function registrarReposicion(event) {
         event.preventDefault();
+        if (registrando || !productoSeleccionado) return;
 
-        if (registrando) return;
-
-        if (!productoSeleccionado) {
-            mostrarError('Debe seleccionar un producto antes de registrar la reposición.');
-            return;
-        }
-
-        const error = validarCantidad(cantidad.value);
-
-        if (error) {
-            mostrarError(error);
-            return;
-        }
-
-        if (!claveOperacion) {
-            claveOperacion = crearClaveOperacion();
+        if (!pendiente) {
+            const error = validarCantidad(cantidad.value);
+            if (error) return mostrarError(error);
+            const esAjuste = tipo.value !== 'REPOSICION';
+            const texto = observacion.value.trim();
+            if (esAjuste && !texto) return mostrarError('Ingresá el motivo del ajuste.');
+            const datos = {
+                idProducto: String(productoSeleccionado.idProducto),
+                cantidad: cantidad.value,
+                claveOperacion: crearClaveOperacion(),
+                observacion: texto || null
+            };
+            if (esAjuste) datos.tipoAjuste = tipo.value;
+            pendiente = { producto: productoSeleccionado, tipo: tipo.value, datos };
+            sessionStorage.setItem(clavePendiente, JSON.stringify(pendiente));
         }
 
         registrando = true;
-        btnConfirmar.disabled = true;
-        btnConfirmar.textContent = 'Registrando...';
+        actualizarControles();
         ocultarMensaje();
-
         try {
-            const response = await Auth.fetchAutenticado(API_REPOSICIONES, {
+            const ruta = pendiente.tipo === 'REPOSICION' ? '/reposiciones' : '/ajustes';
+            const response = await Auth.fetchAutenticado(API_STOCK + ruta, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    idProducto: String(productoSeleccionado.idProducto),
-                    cantidad: cantidad.value,
-                    claveOperacion
-                })
+                body: JSON.stringify(pendiente.datos)
             });
-
             if (!response) return;
-            if (!response.ok) throw new Error(await obtenerMensajeError(response));
+            if ([400, 404, 409, 422].includes(response.status)) {
+                limpiarPendiente();
+                mostrarError(await obtenerMensajeError(response));
+                if (response.status === 409) await actualizarStockLibre();
+                return;
+            }
+            if (!response.ok) throw new Error();
 
             const resultado = await response.json();
+            limpiarPendiente();
             productoSeleccionado.stockActual = resultado.stockPosterior;
             document.getElementById('stockActual').textContent = resultado.stockPosterior;
             mostrarResultado(resultado);
-            mostrarExito(resultado.mensaje || 'Reposición registrada correctamente.');
+            mostrarExito(resultado.mensaje);
             cantidad.value = '';
-            claveOperacion = null;
+            observacion.value = '';
+            actualizarEstimacion();
+            await actualizarStockLibre();
             cargarProductos(busqueda.value.trim());
-        } catch (errorRegistro) {
-            mostrarError(errorRegistro.message || 'No se pudo registrar la reposición.');
+        } catch {
+            mostrarError('No se pudo confirmar el resultado. Reintentá con los datos originales.');
         } finally {
             registrando = false;
-            btnConfirmar.disabled = false;
-            btnConfirmar.textContent = 'Confirmar reposición';
+            actualizarControles();
+        }
+    }
+
+    async function actualizarStockLibre() {
+        try {
+            const response = await Auth.fetchAutenticado(API_PRODUCTOS + "/" + productoSeleccionado.idProducto);
+            if (!response?.ok) return;
+            const producto = await response.json();
+            productoSeleccionado.stockActual = producto.stockActual;
+            document.getElementById("stockActual").textContent = producto.stockActual;
+            actualizarEstimacion();
+        } catch {
+            // El rechazo de la operación ya fue informado.
         }
     }
 
@@ -272,8 +329,8 @@
     }
 
     function cancelarSeleccion() {
+        if (registrando || pendiente) return;
         productoSeleccionado = null;
-        claveOperacion = null;
         cantidad.value = '';
         seccionReposicion.classList.add('oculto');
         resultadoReposicion.classList.add('oculto');
@@ -281,6 +338,7 @@
     }
 
     function limpiarBusqueda() {
+        if (registrando || pendiente) return;
         busqueda.value = '';
         cancelarSeleccion();
         cargarProductos('');

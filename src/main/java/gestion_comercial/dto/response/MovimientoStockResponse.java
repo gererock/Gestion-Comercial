@@ -17,6 +17,8 @@ public record MovimientoStockResponse(
         Integer cantidad,
         Integer stockAnterior,
         Integer stockPosterior,
-        LocalDateTime fecha
+        LocalDateTime fecha,
+        String observacion,
+        String claveOperacion
 ) {
 }
