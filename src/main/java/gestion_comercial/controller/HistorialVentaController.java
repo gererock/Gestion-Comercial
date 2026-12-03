@@ -4,6 +4,7 @@ import gestion_comercial.dto.response.HistorialVentaDetalleResponse;
 import gestion_comercial.dto.response.HistorialVentaResponse;
 import gestion_comercial.service.interfaces.IHistorialVentaService;
 import gestion_comercial.entity.TipoVenta;
+import gestion_comercial.entity.EstadoPedido;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,10 +37,11 @@ public class HistorialVentaController {
             @RequestParam(required = false) String cliente,
             @RequestParam(required = false) BigDecimal montoMinimo,
             @RequestParam(required = false) BigDecimal montoMaximo,
-            @RequestParam(required = false) TipoVenta tipoVenta) {
+            @RequestParam(required = false) TipoVenta tipoVenta,
+            @RequestParam(required = false) EstadoPedido estadoPedido) {
 
         List<HistorialVentaResponse> ventas = historialVentaService.listarHistorial(
-                fecha, desde, hasta, cliente, montoMinimo, montoMaximo, tipoVenta);
+                fecha, desde, hasta, cliente, montoMinimo, montoMaximo, tipoVenta, estadoPedido);
 
         return ResponseEntity.ok(
                 ventas);

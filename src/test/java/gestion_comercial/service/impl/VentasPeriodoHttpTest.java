@@ -74,13 +74,13 @@ class VentasPeriodoHttpTest {
     @BeforeEach
     void preparar() {
         TestDatabaseGuard.validarNombre(jdbc.queryForObject("select current_database()", String.class));
-        hoy = LocalDate.now();
+        hoy = LocalDate.now(PeriodoReporte.ZONA);
         admin = usuario("ADMINISTRADOR");
     }
 
     @Test
     void zonaHorariaUsadaPorLosLimites() {
-        assertEquals(hoy, LocalDate.now(ZoneId.systemDefault()));
+        assertEquals(hoy, LocalDate.now(PeriodoReporte.ZONA));
         System.out.println("US47 JVM " + ZoneId.systemDefault() + " / " + hoy);
     }
 

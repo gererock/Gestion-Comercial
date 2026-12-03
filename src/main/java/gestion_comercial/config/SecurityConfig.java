@@ -154,6 +154,7 @@ public class SecurityConfig {
                                         .requestMatchers("/api/grupos-catalogo", "/api/grupos-catalogo/**",
                                                 "/api/admin/stock/productos-bajo-stock",
                                                 "/api/admin/clientes-usuarios", "/api/admin/clientes-usuarios/**",
+                                                "/api/admin/ticket-promedio", "/api/admin/ticket-promedio/**",
                                                 "/api/admin/clientes-frecuentes", "/api/admin/clientes-frecuentes/**",
                                                 "/api/admin/clientes/*/descuento", "/api/admin/clientes/*/nota-interna")
                                         .denyAll()

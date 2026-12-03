@@ -74,7 +74,7 @@ class IngresosVentasHttpTest {
     @BeforeEach
     void preparar() {
         TestDatabaseGuard.validarNombre(jdbc.queryForObject("select current_database()", String.class));
-        hoy = LocalDate.now(ZoneId.of("America/Argentina/Cordoba"));
+        hoy = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
         admin = usuario("ADMINISTRADOR");
     }
 

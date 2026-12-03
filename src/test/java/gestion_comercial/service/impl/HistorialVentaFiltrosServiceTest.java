@@ -27,13 +27,13 @@ class HistorialVentaFiltrosServiceTest {
         "NULL|NULL|NULL|@@@@|NULL|NULL"
     })
     void validaAntesDeConsultar(LocalDate fecha,LocalDate desde,LocalDate hasta,String cliente,BigDecimal min,BigDecimal max){
-        assertThrows(IllegalArgumentException.class,()->service.listarHistorial(fecha,desde,hasta,cliente,min,max,null));
+        assertThrows(IllegalArgumentException.class,()->service.listarHistorial(fecha,desde,hasta,cliente,min,max,null,null));
         verifyNoInteractions(pedidos,detalles,clientes);
     }
 
     @Test void clienteInexistenteNoConsultaPedidos(){
         when(clientes.buscarClientes("Inexistente")).thenReturn(List.of());
-        var error=assertThrows(IllegalArgumentException.class,()->service.listarHistorial(null,null,null," Inexistente ",null,null,null));
+        var error=assertThrows(IllegalArgumentException.class,()->service.listarHistorial(null,null,null," Inexistente ",null,null,null,null));
         assertEquals("No existe ningún cliente que coincida con la búsqueda",error.getMessage());
         verifyNoInteractions(pedidos,detalles);
     }

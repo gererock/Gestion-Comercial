@@ -20,6 +20,7 @@ public interface DetallePedidoRepository
         List<DetallePedido> findByPedido_IdPedidoOrderByIdDetallePedidoAsc(
                         Integer idPedido);
 
+        @EntityGraph(attributePaths = {"producto.categoria", "producto.marca"})
         @Query("""
                         SELECT d
                         FROM DetallePedido d

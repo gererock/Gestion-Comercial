@@ -170,4 +170,17 @@ public interface ProductoRepository
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("select p from Producto p where p.idProducto = :id")
         Optional<Producto> buscarParaModificar(@Param("id") Integer id);
+        interface SituacionStock {
+                long getBajoStock();
+                long getSinStock();
+                long getLimiteMinimo();
+        }
+
+        @Query("""
+                SELECT COALESCE(SUM(CASE WHEN p.stockActual > 0 AND p.stockActual < p.stockMinimo THEN 1 ELSE 0 END), 0) AS bajoStock,
+                       COALESCE(SUM(CASE WHEN p.stockActual = 0 THEN 1 ELSE 0 END), 0) AS sinStock,
+                       COALESCE(SUM(CASE WHEN p.stockActual > 0 AND p.stockActual = p.stockMinimo THEN 1 ELSE 0 END), 0) AS limiteMinimo
+                FROM Producto p WHERE p.estado = :estado
+                """)
+        SituacionStock contarSituacionStock(EstadoProducto estado);
 }

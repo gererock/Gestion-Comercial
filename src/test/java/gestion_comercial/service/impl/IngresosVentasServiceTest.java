@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class IngresosVentasServiceTest {
-    private static final ZoneId CORDOBA = ZoneId.of("America/Argentina/Cordoba");
+    private static final ZoneId CORDOBA = ZoneId.of("America/Argentina/Buenos_Aires");
     private static final List<EstadoPedido> EXCLUIDOS =
             List.of(EstadoPedido.PENDIENTE_APROBACION, EstadoPedido.CANCELADO);
 

@@ -411,7 +411,8 @@
                 filtroMontoMaximo.value,
 
             tipoVenta:
-                filtroTipoVenta.value
+                filtroTipoVenta.value,
+            estadoPedido: document.getElementById("filtroEstadoPedido").value
         };
     }
 
@@ -676,6 +677,10 @@
         }
 
 
+        if (filtros.estadoPedido) {
+            parametros.set("estadoPedido", filtros.estadoPedido);
+        }
+
         const query =
             parametros.toString();
 
@@ -726,7 +731,7 @@
 
             ||
 
-            filtros.tipoVenta
+            filtros.tipoVenta || filtros.estadoPedido
         );
     }
 
@@ -1500,9 +1505,12 @@
             );
 
 
-        mostrarProductosDetalle(
-            venta.productos
-        );
+        const direccion = venta.direccionEnvio
+            ? [venta.direccionEnvio, venta.localidadEnvio && formatearTextoEnum(venta.localidadEnvio)].filter(Boolean).join(", ")
+            : null;
+        mostrarDatoOpcional("detalleDireccionEnvio", direccion);
+        mostrarDatoOpcional("detalleDescripcionPago", venta.descripcionPago);
+        mostrarProductosDetalle(venta.productos);
 
 
         detalleSubtotal.textContent =
@@ -1511,23 +1519,9 @@
             );
 
 
-        detalleDescuentoCliente.textContent =
-            formatearMoneda(
-                venta.descuentoCliente
-            );
-
-
-        detalleDescuentoMayorista.textContent =
-            formatearMoneda(
-                venta.descuentoMayorista
-            );
-
-
-        detalleDescuentoOferta.textContent =
-            formatearMoneda(
-                venta.descuentoOferta
-            );
-
+        mostrarDescuento(detalleDescuentoCliente, venta.descuentoCliente);
+        mostrarDescuento(detalleDescuentoMayorista, venta.descuentoMayorista);
+        mostrarDescuento(detalleDescuentoOferta, venta.descuentoOferta);
 
         detalleTotal.textContent =
             formatearMoneda(
@@ -1544,6 +1538,17 @@
     /*
      * PRODUCTOS DEL DETALLE
      */
+
+    function mostrarDescuento(elemento, importe) {
+        elemento.textContent = formatearMoneda(importe);
+        elemento.closest(".total-fila").classList.toggle("oculto", Number(importe) === 0 || importe == null);
+    }
+
+    function mostrarDatoOpcional(id, texto) {
+        const elemento = document.getElementById(id);
+        elemento.textContent = texto || "";
+        elemento.closest(".detalle-dato").classList.toggle("oculto", !texto);
+    }
 
     function mostrarProductosDetalle(
         productos
@@ -1767,7 +1772,7 @@
         }
 
 
-        return 'badge-estado';
+        return estadoPedido === 'PENDIENTE_APROBACION' ? 'badge-pendiente' : 'badge-estado';
     }
 
 

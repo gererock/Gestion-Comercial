@@ -37,7 +37,7 @@ class HistorialVentaServiceTest {
         var c=new Cliente();c.setNombre("Ana");c.setApellido("Perez");p.setCliente(c);
         var m=new MedioPago();m.setNombre("Efectivo");p.setMedioPago(m);
         when(pedidos.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(p));
-        var r=service.listarHistorial(null,null,null,null,null,null,null).getFirst();
+        var r=service.listarHistorial(null,null,null,null,null,null,null,null).getFirst();
         assertAll(()->assertEquals(44,r.idPedido()),()->assertEquals(p.getNumeroPedido(),r.numeroPedido()),
             ()->assertEquals(p.getFechaCreacion(),r.fecha()),()->assertEquals("Ana Perez",r.cliente()),
             ()->assertEquals(tipo,r.tipoVenta()),()->assertEquals(p.getEstadoPedido(),r.estadoPedido()),
@@ -54,10 +54,10 @@ class HistorialVentaServiceTest {
     }
     @Test void consumidorFinalYMedioPagoNulo() {
         when(pedidos.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(venta()));
-        var r=service.listarHistorial(null,null,null,null,null,null,null).getFirst();assertEquals("Consumidor final",r.cliente());assertEquals("Sin medio de pago",r.medioPago());
+        var r=service.listarHistorial(null,null,null,null,null,null,null,null).getFirst();assertEquals("Consumidor final",r.cliente());assertEquals("Sin medio de pago",r.medioPago());
     }
     @Test void listadoVacio() {
-        when(pedidos.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of());assertTrue(service.listarHistorial(null,null,null,null,null,null,null).isEmpty());
+        when(pedidos.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class))).thenReturn(List.of());assertTrue(service.listarHistorial(null,null,null,null,null,null,null,null).isEmpty());
     }
     @ParameterizedTest @EnumSource(TipoVenta.class)
     void detalleConservaProductosPreciosHistoricosDescuentosYTotal(TipoVenta tipo) {

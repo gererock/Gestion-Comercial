@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reporte general del comercio | Todo Descartable</title>
+    <link rel="stylesheet" href="/css/historial-ventas.css">
+    <link rel="stylesheet" href="/css/reporte-general.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-contenido">
+            <div class="marca"><div class="logo">TD</div><div><h1>Todo Descartable</h1><p>Panel de administración</p></div></div>
+            <button type="button" id="btnCerrarSesion" class="btn btn-outline">Cerrar sesión</button>
+        </div>
+    </header>
+    <main class="contenedor reporte">
+        <div class="reporte-encabezado">
+            <h2>Reporte general del comercio</h2>
+            <a href="/admin/index.html" class="btn btn-light">Volver al panel</a>
+        </div>
+        <section class="card" aria-label="Período del reporte">
+            <form id="formReporte">
+                <label class="campo-filtro">Período
+                    <select id="periodo" name="periodo">
+                        <option value="DIA">Día</option><option value="SEMANA">Semana</option>
+                        <option value="MES">Mes</option><option value="RANGO">Rango personalizado</option>
+                    </select>
+                </label>
+                <div class="reporte-rango" id="rango" hidden>
+                    <label class="campo-filtro">Desde <input type="date" id="desde" name="desde" disabled></label>
+                    <label class="campo-filtro">Hasta <input type="date" id="hasta" name="hasta" disabled></label>
+                </div>
+                <button type="submit" class="btn btn-primary">Consultar</button>
+            </form>
+            <p id="mensajeReporte" role="status" aria-live="polite"></p>
+        </section>
+        <div id="resultadoReporte" hidden>
+            <section class="card">
+                <h3>Ventas del período</h3>
+                <p id="periodoConsultado"></p>
+                <dl class="reporte-indicadores">
+                    <div><dt>Ventas realizadas</dt><dd id="cantidadVentasRealizadas"></dd></div>
+                    <div><dt>Monto total vendido</dt><dd id="montoTotalVendido"></dd></div>
+                    <div><dt>Ventas pagadas</dt><dd id="cantidadVentasPagadas"></dd></div>
+                    <div><dt>Importe de ventas pagadas</dt><dd id="montoVentasPagadas"></dd></div>
+                    <div><dt>Importe pendiente de pago</dt><dd id="montoVentasPendientes"></dd></div>
+                </dl>
+                <p class="reporte-nota">El período corresponde a la fecha de creación del pedido. El estado de pago es el vigente al consultar.</p>
+                <h4>Ventas por modalidad</h4>
+                <dl class="reporte-indicadores">
+                    <div><dt>Cantidad online</dt><dd id="cantidadVentasOnline"></dd></div>
+                    <div><dt>Monto online</dt><dd id="montoOnline"></dd></div>
+                    <div><dt>Cantidad local</dt><dd id="cantidadVentasLocales"></dd></div>
+                    <div><dt>Monto local</dt><dd id="montoLocal"></dd></div>
+                </dl>
+            </section>
+            <section class="card">
+                <h3>Situación actual del comercio</h3>
+                <p class="reporte-nota">Pendientes, pedidos en curso y stock se consultan sin filtro de fechas.</p>
+                <dl class="reporte-indicadores">
+                    <div><dt>Online pendientes de aprobación</dt><dd id="pedidosPendientesAprobacion"></dd></div>
+                    <div><dt>Pedidos online en curso</dt><dd id="pedidosOnlineEnCurso"></dd></div>
+                    <div><dt>Operaciones entregadas creadas en el período</dt><dd id="operacionesEntregadas"></dd></div>
+                    <div><dt>Productos activos con stock bajo</dt><dd id="productosBajoStock"></dd></div>
+                    <div><dt>Productos activos sin stock</dt><dd id="productosSinStock"></dd></div>
+                    <div><dt>Productos activos en el límite mínimo</dt><dd id="productosLimiteMinimo"></dd></div>
+                </dl>
+            </section>
+        </div>
+    </main>
+    <script src="/js/auth.js"></script>
+    <script src="/js/reporte-general.js"></script>
+</body>
+</html>
