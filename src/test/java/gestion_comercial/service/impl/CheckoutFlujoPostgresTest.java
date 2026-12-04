@@ -46,6 +46,10 @@ class CheckoutFlujoPostgresTest {
 
     @Test
     void registroLoginEnvioYRetiroPersistenLosImportesDeLaOfertaYReservanStock() throws Exception {
+        sql.update("""
+                update configuracion_comercio set monto_minimo_envio=25000,
+                    permite_envio_villa_maria=true, permite_envio_villa_nueva=true
+                """);
         Comprador comprador = registrarYEntrar();
         Producto producto = producto(EstadoProducto.ACTIVO, true, true);
         assertEquals(18000, json.readTree(mvc.perform(get("/api/public/catalogo/productos/" + producto.getIdProducto()))
@@ -104,6 +108,10 @@ class CheckoutFlujoPostgresTest {
 
     @Test
     void rechazaProductosNoPublicosYRestriccionesSinCrearPedidos() throws Exception {
+        sql.update("""
+                update configuracion_comercio set monto_minimo_envio=25000,
+                    permite_envio_villa_maria=true, permite_envio_villa_nueva=true
+                """);
         var comprador = registrarYEntrar();
         var activo = producto(EstadoProducto.ACTIVO, true, false);
         var pausado = producto(EstadoProducto.PAUSADO, true, false);
@@ -219,6 +227,17 @@ class CheckoutFlujoPostgresTest {
         org.springframework.test.util.ReflectionTestUtils.setField(mapper, "jwtExpiration", -1000L);
         var cliente = usuarios.findByEmailIgnoreCase(comprador.correo()).orElseThrow();
         String vencido = "Bearer " + mapper.generateToken(cliente);
+
+        String adminVencido = "Bearer " + mapper.generateToken(
+                usuarios.findByEmailIgnoreCase("admin@gestion.local").orElseThrow());
+        mvc.perform(post("/api/medios-pago").header("Authorization", adminVencido)
+                        .contentType("application/json").content("{\"nombre\":\"Medio QA\"}"))
+                .andExpect(status().isUnauthorized());
+        for (String ruta : new String[]{"monto-minimo-envio", "localidades-envio"}) {
+            mvc.perform(put("/api/configuracion-comercio/" + ruta).header("Authorization", adminVencido)
+                            .contentType("application/json").content("{}"))
+                    .andExpect(status().isUnauthorized());
+        }
 
         for (String ruta : new String[]{"/api/cliente/pedidos", "/api/cliente/pedidos/1"}) {
             mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
@@ -703,6 +722,237 @@ class CheckoutFlujoPostgresTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(40000))
                 .andExpect(jsonPath("$.descuentoMayorista").value(0))
                 .andExpect(jsonPath("$.items[0].precioUnitario").value(20000));
+    }
+
+    @Test
+    void mediosDePagoAdminProtegenHistorialYConservanReintento() throws Exception {
+        String ruta = "/api/medios-pago";
+        String admin = tokenOperador("admin");
+        String vendedor = tokenOperador("vendedor");
+        var comprador = registrarYEntrar();
+        String nombre = "Vale QA " + UUID.randomUUID();
+        String cuerpoNombre = json.writeValueAsString(java.util.Map.of("nombre", nombre));
+        for (String token : new String[]{vendedor, comprador.token()}) {
+            mvc.perform(post(ruta).header("Authorization", token).contentType("application/json").content(cuerpoNombre))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post(ruta).contentType("application/json").content(cuerpoNombre))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(ruta).header("Authorization", admin).contentType("application/json").content("{\"nombre\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        var creado = mvc.perform(post(ruta).header("Authorization", admin).contentType("application/json").content(cuerpoNombre))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.activo").value(true)).andReturn();
+        int id = json.readTree(creado.getResponse().getContentAsString()).path("idMedioPago").asInt();
+        for (String repetido : new String[]{nombre, nombre.toUpperCase(java.util.Locale.ROOT)}) {
+            mvc.perform(post(ruta).header("Authorization", admin).contentType("application/json")
+                            .content(json.writeValueAsString(java.util.Map.of("nombre", repetido))))
+                    .andExpect(status().isConflict());
+        }
+        String nombreNuevo = nombre + " modificado";
+        String nuevo = json.writeValueAsString(java.util.Map.of("nombre", nombreNuevo));
+        mvc.perform(put(ruta + "/" + id).header("Authorization", admin).contentType("application/json").content(nuevo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value(nombreNuevo));
+        mvc.perform(patch(ruta + "/" + id + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false));
+        mvc.perform(patch(ruta + "/" + id + "/activar").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true));
+        mvc.perform(get(ruta + "/" + Integer.MAX_VALUE).header("Authorization", admin)).andExpect(status().isNotFound());
+
+        var producto = producto(EstadoProducto.ACTIVO, true, false);
+        int efectivo = medio("Efectivo"), transferencia = medio("Transferencia");
+        String compra = cuerpo(producto.getIdProducto(), 1, efectivo, "RETIRO_LOCAL", null, UUID.randomUUID());
+        var guardado = mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json").content(compra))
+                .andExpect(status().isCreated()).andReturn();
+        int pedido = json.readTree(guardado.getResponse().getContentAsString()).path("idPedido").asInt();
+        mvc.perform(put(ruta + "/" + efectivo).header("Authorization", admin).contentType("application/json")
+                        .content("{\"nombre\":\"Efectivo modificado\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(patch(ruta + "/" + efectivo + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isOk());
+        mvc.perform(patch(ruta + "/" + transferencia + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isConflict());
+        rechazar(comprador, cuerpo(producto.getIdProducto(), 1, efectivo, "RETIRO_LOCAL", null, UUID.randomUUID()), 409);
+        mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json").content(compra))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.idPedido").value(pedido))
+                .andExpect(jsonPath("$.total").value(20000)).andExpect(jsonPath("$.estadoPago").value("PENDIENTE"));
+        assertEquals(efectivo, sql.queryForObject("select id_medio_pago from pedidos where id_pedido=?", Integer.class, pedido));
+        assertEquals(1, sql.queryForObject("select count(*) from pedidos where id_cliente=?", Integer.class, comprador.cliente()));
+    }
+
+    @Test
+    void configuracionEnviosValidaLosDosGuardadosYElCheckoutUsaElMinimoVigente() throws Exception {
+        String base = "/api/configuracion-comercio/";
+        String minima = base + "monto-minimo-envio";
+        String localidades = base + "localidades-envio";
+        String publica = "/api/public/configuracion-comercio/";
+        String admin = tokenOperador("admin");
+        var comprador = registrarYEntrar();
+        var producto = producto(EstadoProducto.ACTIVO, true, false);
+        int direccion = direccion(comprador);
+        int efectivo = medio("Efectivo");
+
+        for (String ruta : new String[]{minima, localidades}) {
+            mvc.perform(get(ruta).header("Authorization", admin)).andExpect(status().isOk());
+            for (String token : new String[]{tokenOperador("vendedor"), comprador.token()}) {
+                mvc.perform(put(ruta).header("Authorization", token).contentType("application/json").content("{}"))
+                        .andExpect(status().isForbidden());
+            }
+            mvc.perform(put(ruta).contentType("application/json").content("{}")).andExpect(status().isUnauthorized());
+        }
+        for (String invalido : new String[]{"null", "-1", "0.001", "10000000000", "\"no numérico\""}) {
+            mvc.perform(put(minima).header("Authorization", admin).contentType("application/json")
+                            .content("{\"montoMinimoEnvio\":" + invalido + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String valido : new String[]{"0", "123.45", "20000"}) {
+            mvc.perform(put(minima).header("Authorization", admin).contentType("application/json")
+                            .content("{\"montoMinimoEnvio\":" + valido + "}"))
+                    .andExpect(status().isOk());
+            mvc.perform(get(publica + "monto-minimo-envio")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.montoMinimoEnvio").value(Double.parseDouble(valido)));
+        }
+        for (boolean maria : new boolean[]{true, false}) {
+            for (boolean nueva : new boolean[]{true, false}) {
+                mvc.perform(put(localidades).header("Authorization", admin).contentType("application/json")
+                                .content("{\"permiteEnvioVillaMaria\":" + maria + ",\"permiteEnvioVillaNueva\":" + nueva + "}"))
+                        .andExpect(status().isOk());
+                mvc.perform(get(publica + "envio")).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.permiteEnvioVillaMaria").value(maria))
+                        .andExpect(jsonPath("$.permiteEnvioVillaNueva").value(nueva))
+                        .andExpect(jsonPath("$.montoMinimoEnvio").value(20000));
+            }
+        }
+        mvc.perform(put(localidades).header("Authorization", admin).contentType("application/json")
+                        .content("{\"permiteEnvioVillaMaria\":\"Otra localidad\",\"permiteEnvioVillaNueva\":false}"))
+                .andExpect(status().isBadRequest());
+
+        int retiro = confirmarParaGestion(comprador, producto, "RETIRO_LOCAL", null);
+        assertEquals("RETIRO_LOCAL", sql.queryForObject(
+                "select medio_entrega from pedidos where id_pedido=?", String.class, retiro));
+        String envio = cuerpo(producto.getIdProducto(), 1, efectivo, "ENVIO", direccion, UUID.randomUUID());
+        rechazar(comprador, envio, 409);
+        mvc.perform(put(localidades).header("Authorization", admin).contentType("application/json")
+                        .content("{\"permiteEnvioVillaMaria\":true,\"permiteEnvioVillaNueva\":false}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(minima).header("Authorization", admin).contentType("application/json")
+                        .content("{\"montoMinimoEnvio\":20000.01}")).andExpect(status().isOk());
+        rechazar(comprador, envio, 409);
+        assertEquals(1, sql.queryForObject("select count(*) from pedidos where id_cliente=?", Integer.class, comprador.cliente()));
+        assertEquals(3, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, producto.getIdProducto()));
+        assertEquals(2, sql.queryForObject(
+                "select sum(r.cantidad) from reservas_stock r join detalle_pedido d using(id_detalle_pedido) where d.id_producto=? and r.estado='ACTIVA'",
+                Integer.class, producto.getIdProducto()));
+        mvc.perform(put(minima).header("Authorization", admin).contentType("application/json")
+                        .content("{\"montoMinimoEnvio\":20000}")).andExpect(status().isOk());
+        var respuesta = mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json").content(envio))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(20000)).andReturn();
+        int id = json.readTree(respuesta.getResponse().getContentAsString()).path("idPedido").asInt();
+        moverMinimo(admin, minima);
+        mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json").content(envio))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.idPedido").value(id));
+        assertEquals("San Martin 100, 2A",
+                sql.queryForObject("select direccion_envio from pedidos where id_pedido=?", String.class, id));
+    }
+
+    @Test
+    void admiteRecuperarConfiguracionSinMediosOnlineYProtegeNombreDeGastoHistorico() throws Exception {
+        String admin = tokenOperador("admin");
+        String ruta = "/api/medios-pago";
+        sql.update("update medios_pago set activo=false where lower(btrim(nombre)) in ('efectivo','transferencia','transferencia bancaria')");
+        var comprador = registrarYEntrar();
+        mvc.perform(get("/api/cliente/medios-pago").header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        String nombre = "Histórico QA " + UUID.randomUUID();
+        var medio = medios.saveAndFlush(new MedioPago(null, nombre, true));
+        int categoria = sql.queryForObject("""
+                insert into categorias_gasto(nombre,activa) values (?,false) returning id_categoria_gasto
+                """, Integer.class, nombre);
+        int usuario = usuarios.findByEmailIgnoreCase("admin@gestion.local").orElseThrow().getIdUsuario();
+        sql.update("""
+                insert into gastos(id_categoria_gasto,id_usuario,id_medio_pago,descripcion,monto,fecha,clave_operacion)
+                values (?,?,?,'Gasto ficticio previo',15.25,current_date,?)
+                """, categoria, usuario, medio.getIdMedioPago(), UUID.randomUUID().toString());
+        mvc.perform(put(ruta + "/" + medio.getIdMedioPago()).header("Authorization", admin)
+                        .contentType("application/json").content("{\"nombre\":\"Cambio rechazado\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(patch(ruta + "/" + medio.getIdMedioPago() + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isOk());
+        assertEquals(nombre, sql.queryForObject("""
+                select m.nombre from gastos g join medios_pago m using (id_medio_pago)
+                where g.id_categoria_gasto=? and g.monto=15.25
+                """, String.class, categoria));
+        int efectivo = medio("Efectivo");
+        mvc.perform(patch(ruta + "/" + efectivo + "/activar").header("Authorization", admin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/cliente/medios-pago").header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].nombre").value("Efectivo"));
+        mvc.perform(patch(ruta + "/" + efectivo + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isConflict());
+        var bancaria = mvc.perform(post(ruta).header("Authorization", admin).contentType("application/json")
+                        .content("{\"nombre\":\"Transferencia bancaria\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        int banco = json.readTree(bancaria.getResponse().getContentAsString()).path("idMedioPago").asInt();
+        mvc.perform(patch(ruta + "/" + efectivo + "/desactivar").header("Authorization", admin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/cliente/medios-pago").header("Authorization", comprador.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].nombre").value("Transferencia bancaria"));
+        mvc.perform(put(ruta + "/" + banco).header("Authorization", admin).contentType("application/json")
+                        .content("{\"nombre\":\"Vale bancario QA\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void checkoutEvaluaOfertaYLocalidadDeLaDireccionConConfiguracionVigente() throws Exception {
+        var comprador = registrarYEntrar();
+        var producto = producto(EstadoProducto.ACTIVO, true, true);
+        var efectivo = medio("Efectivo");
+        sql.update("""
+                update configuracion_comercio set permite_envio_villa_maria=true, permite_envio_villa_nueva=true
+                """);
+        var maria = direccion(comprador);
+        String nuevaDatos = """
+                {"calle":"Los Álamos","numero":"50","localidad":"VILLA_NUEVA"}
+                """;
+        var creada = mvc.perform(post("/api/cliente/direcciones-envio").header("Authorization", comprador.token())
+                        .contentType("application/json").content(nuevaDatos))
+                .andExpect(status().isCreated()).andReturn();
+        var nueva = json.readTree(creada.getResponse().getContentAsString()).path("idDireccionEnvio").asInt();
+        em.flush();
+        em.clear();
+        sql.update("""
+                update configuracion_comercio set monto_minimo_envio=18000.01,
+                    permite_envio_villa_maria=false, permite_envio_villa_nueva=true
+                """);
+        var envioNueva = cuerpo(producto.getIdProducto(), 1, efectivo, "ENVIO", nueva, UUID.randomUUID());
+        rechazar(comprador, envioNueva, 409);
+        em.clear();
+        sql.update("update configuracion_comercio set monto_minimo_envio=0");
+        rechazar(comprador, cuerpo(producto.getIdProducto(), 1, efectivo, "ENVIO", maria, UUID.randomUUID()), 409);
+        assertEquals(0, sql.queryForObject("select count(*) from pedidos where id_cliente=?", Integer.class, comprador.cliente()));
+        assertEquals(5, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, producto.getIdProducto()));
+        mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json").content(envioNueva))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(18000));
+        em.flush();
+        em.clear();
+        sql.update("""
+                update configuracion_comercio set monto_minimo_envio=17999.99,
+                    permite_envio_villa_maria=true, permite_envio_villa_nueva=false
+                """);
+        rechazar(comprador, cuerpo(producto.getIdProducto(), 1, efectivo, "ENVIO", nueva, UUID.randomUUID()), 409);
+        mvc.perform(post("/api/cliente/pedidos").header("Authorization", comprador.token())
+                        .contentType("application/json")
+                        .content(cuerpo(producto.getIdProducto(), 1, efectivo, "ENVIO", maria, UUID.randomUUID())))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.total").value(18000));
+    }
+
+    private void moverMinimo(String admin, String minima) throws Exception {
+        mvc.perform(put(minima).header("Authorization", admin).contentType("application/json")
+                        .content("{\"montoMinimoEnvio\":99999}")).andExpect(status().isOk());
     }
 
     private int pedidoDeConsulta(Comprador comprador, String estado, java.time.LocalDateTime fecha,

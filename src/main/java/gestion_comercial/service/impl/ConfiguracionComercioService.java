@@ -60,7 +60,7 @@ public class ConfiguracionComercioService
                 validarMonto(
                                 monto);
 
-                ConfiguracionComercio configuracion = obtenerConfiguracion();
+                ConfiguracionComercio configuracion = bloquearConfiguracion();
 
                 configuracion.setMontoMinimoEnvio(
                                 monto);
@@ -79,6 +79,12 @@ public class ConfiguracionComercioService
         // =========================================
         // OBTENER FILA ÚNICA
         // =========================================
+
+        private ConfiguracionComercio bloquearConfiguracion() {
+                return configuracionComercioRepository.findTopByOrderByIdConfiguracionAsc()
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "No existe la configuración inicial del comercio"));
+        }
 
         private ConfiguracionComercio obtenerConfiguracion() {
 
@@ -157,7 +163,7 @@ public class ConfiguracionComercioService
         @Override
         @Transactional
         public EnvioLocalidadResponse actualizarLocalidades(EnvioLocalidadRequest request) {
-                ConfiguracionComercio configuracion = obtenerConfiguracion();
+                ConfiguracionComercio configuracion = bloquearConfiguracion();
 
                 Boolean permiteVillaMaria = validarBooleano(
                                 request.permiteEnvioVillaMaria(),

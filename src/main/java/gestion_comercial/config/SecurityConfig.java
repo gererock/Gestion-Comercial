@@ -151,6 +151,10 @@ public class SecurityConfig {
                                         )
 
 
+                                        .requestMatchers("/api/medios-pago", "/api/medios-pago/**",
+                                                "/api/configuracion-comercio", "/api/configuracion-comercio/**")
+                                        .hasRole("ADMINISTRADOR")
+
                                         .requestMatchers("/api/grupos-catalogo", "/api/grupos-catalogo/**",
                                                 "/api/admin/stock/productos-bajo-stock",
                                                 "/api/admin/clientes-usuarios", "/api/admin/clientes-usuarios/**",

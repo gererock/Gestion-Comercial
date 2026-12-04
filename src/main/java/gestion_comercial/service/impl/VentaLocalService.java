@@ -65,7 +65,7 @@ public class VentaLocalService implements IVentaLocalService {
         }
 
         Cliente cliente = obtenerCliente(request.idCliente());
-        MedioPago medio = medios.findByIdMedioPagoAndActivoTrue(request.idMedioPago())
+        MedioPago medio = medios.buscarActivoParaConfirmar(request.idMedioPago())
                 .orElseThrow(() -> new IllegalArgumentException("El medio de pago seleccionado no existe o no está activo."));
         List<Linea> lineas = new ArrayList<>();
         // TreeMap garantiza el mismo orden de bloqueo para todas las confirmaciones.

@@ -215,14 +215,20 @@ class VentaLocalClienteServiceTest {
     @Test void onlineConservaClienteYMedioPagoSinDescuentosAvanzados() {
         String email=asociarUsuarioOnline();
         var r=online.confirmar(email,new ConfirmarPedidoRequest(UUID.randomUUID(),List.of(new ItemConfirmarPedidoRequest(producto.getIdProducto(),10)),
-                medios.findAll().getFirst().getIdMedioPago(),MedioEntrega.RETIRO_LOCAL,null,null));
+                medioOnlineActivo(),MedioEntrega.RETIRO_LOCAL,null,null));
         Pedido p=pedidos.findById(r.idPedido()).orElseThrow();
         assertEquals(TipoVenta.ONLINE,p.getTipoVenta()); assertEquals(cliente.getIdCliente(),p.getCliente().getIdCliente());
         assertNotNull(p.getMedioPago()); assertEquals(0,p.getDescuentoCliente().signum()); assertEquals(new BigDecimal("1000.00"),p.getTotal());
     }
+    private int medioOnlineActivo() {
+        return medios.findByActivoOrderByNombreAsc(true).stream()
+                .filter(m -> MedioPago.admiteCompraOnline(m.getNombre()))
+                .findFirst().orElseThrow().getIdMedioPago();
+    }
+
     @Test void onlineSinClienteAutenticadoSeRechaza() {
         assertThrows(PedidoConfirmacionException.class,()->online.confirmar("inexistente@test.local",new ConfirmarPedidoRequest(UUID.randomUUID(),
-                List.of(new ItemConfirmarPedidoRequest(producto.getIdProducto(),1)),medios.findAll().getFirst().getIdMedioPago(),MedioEntrega.RETIRO_LOCAL,null,null)));
+                List.of(new ItemConfirmarPedidoRequest(producto.getIdProducto(),1)),medioOnlineActivo(),MedioEntrega.RETIRO_LOCAL,null,null)));
     }
     @Test void onlineSinMedioPagoSeRechaza() {
         String email=asociarUsuarioOnline();
