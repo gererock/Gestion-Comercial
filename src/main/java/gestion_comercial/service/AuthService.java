@@ -13,6 +13,7 @@ import gestion_comercial.exception.UsuarioNoHabilitadoException;
 import gestion_comercial.repository.ClienteRepository;
 import gestion_comercial.repository.RolRepository;
 import gestion_comercial.repository.UsuarioRepository;
+import gestion_comercial.security.CuentasIniciales;
 import gestion_comercial.security.JwtService;
 import jakarta.transaction.Transactional;
 
@@ -58,6 +59,9 @@ public class AuthService {
         public LoginResponse login(LoginRequest request) {
 
                 String email = request.email().trim();
+                if (CuentasIniciales.accesoHistorico(email, request.password())) {
+                        throw new BadCredentialsException("Correo o contraseña incorrectos");
+                }
 
                 try {
 
