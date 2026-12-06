@@ -51,7 +51,8 @@ class PedidoConfirmacionIdempotenciaHttpTest {
         producto.setStockActual(20);
         producto.setPublicadoOnline(true);
         producto = productos.saveAndFlush(producto);
-        medioPago = medios.findAll().stream().filter(m -> Boolean.TRUE.equals(m.getActivo()))
+        medioPago = medios.findByActivoOrderByNombreAsc(true).stream()
+                .filter(m -> MedioPago.admiteCompraOnline(m.getNombre()))
                 .findFirst().orElseThrow().getIdMedioPago();
     }
 
@@ -119,6 +120,56 @@ class PedidoConfirmacionIdempotenciaHttpTest {
         assertEquals(antes, snapshot(), "El rechazo no debe modificar pedido, detalles, movimientos, reservas ni stock");
     }
 
+    @Test void desactivarMedioYConfirmarCompraConcurrentementeConservaUnaOperacionConsistente() throws Exception {
+        medioPago = medios.findAll().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getActivo()) && "Efectivo".equals(m.getNombre()))
+                .findFirst().orElseThrow().getIdMedioPago();
+        Usuario admin = usuarios.findByEmailIgnoreCase("admin@gestion.local").orElseThrow();
+        String ruta = "http://localhost:" + port + "/api/medios-pago/" + medioPago;
+        UUID clave = UUID.randomUUID();
+        List<String> antes = snapshot();
+        HttpClient clienteHttp = HttpClient.newHttpClient();
+        try (var ejecutor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var inicio = new java.util.concurrent.CountDownLatch(1);
+            var compra = ejecutor.submit(() -> {
+                inicio.await();
+                return online(a, clave);
+            });
+            var desactivacion = ejecutor.submit(() -> {
+                inicio.await();
+                return clienteHttp.send(HttpRequest.newBuilder(URI.create(ruta + "/desactivar"))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("Authorization", "Bearer " + jwt.generateToken(admin))
+                        .method("PATCH", HttpRequest.BodyPublishers.noBody()).build(),
+                        HttpResponse.BodyHandlers.ofString());
+            });
+            inicio.countDown();
+            var desactivada = desactivacion.get(25, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, desactivada.statusCode(), desactivada.body());
+            var resultado = compra.get(25, java.util.concurrent.TimeUnit.SECONDS);
+            assertFalse(medios.findById(medioPago).orElseThrow().getActivo());
+            if (resultado.statusCode() == 201) {
+                var persistido = snapshot();
+                assertEquals(18, productos.findById(producto.getIdProducto()).orElseThrow().getStockActual());
+                var reintento = online(a, clave);
+                assertEquals(201, reintento.statusCode(), reintento.body());
+                assertEquals(resultado.body(), reintento.body());
+                assertEquals(persistido, snapshot());
+            } else {
+                assertEquals(409, resultado.statusCode(), resultado.body());
+                assertTrue(resultado.body().contains("El medio de pago no está disponible"));
+                assertEquals(antes, snapshot());
+            }
+        } finally {
+            var reactivada = clienteHttp.send(HttpRequest.newBuilder(URI.create(ruta + "/activar"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Authorization", "Bearer " + jwt.generateToken(admin))
+                    .method("PATCH", HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, reactivada.statusCode(), reactivada.body());
+        }
+    }
+
     @Test void onlineMismaClaveYMismoClienteEsReintentoValido() throws Exception {
         UUID clave = UUID.randomUUID();
         var original = online(a, clave);
@@ -156,15 +207,15 @@ class PedidoConfirmacionIdempotenciaHttpTest {
         conflictoSinCambios(b, clave);
     }
 
-    @Test void claveNuevaCreaOnlineNormalConClienteYMedioPago() throws Exception {
+    @Test void claveNuevaCreaOnlineSinDescuentoPersonalizadoConClienteYMedioPago() throws Exception {
         UUID clave = UUID.randomUUID();
         var respuesta = online(a, clave);
         assertEquals(201, respuesta.statusCode(), respuesta.body());
         assertEquals("ONLINE", jdbc.queryForObject("select tipo_venta from pedidos where clave_confirmacion=?", String.class, clave));
         assertEquals(a.cliente().getIdCliente(), jdbc.queryForObject("select id_cliente from pedidos where clave_confirmacion=?", Integer.class, clave));
         assertEquals(medioPago, jdbc.queryForObject("select id_medio_pago from pedidos where clave_confirmacion=?", Integer.class, clave));
-        assertEquals(new BigDecimal("20.00"), jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
-        assertEquals(new BigDecimal("180.00"), jdbc.queryForObject("select total from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
+        assertEquals(new BigDecimal("0.00"), jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
+        assertEquals(new BigDecimal("200.00"), jdbc.queryForObject("select total from pedidos where clave_confirmacion=?", BigDecimal.class, clave));
         assertEquals(18, productos.findById(producto.getIdProducto()).orElseThrow().getStockActual());
     }
 

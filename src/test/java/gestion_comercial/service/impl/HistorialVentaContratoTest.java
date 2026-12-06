@@ -21,7 +21,7 @@ class HistorialVentaContratoTest {
             .perform(get("/api/admin/ventas")).andExpect(status().isOk()).andExpect(content().json("[]"));
     }
     @Test void servicioDeclaraTransaccionesDeSoloLectura()throws Exception{
-        assertTrue(HistorialVentaService.class.getMethod("listarHistorial",java.time.LocalDate.class,java.time.LocalDate.class,java.time.LocalDate.class,String.class,java.math.BigDecimal.class,java.math.BigDecimal.class,gestion_comercial.entity.TipoVenta.class).getAnnotation(Transactional.class).readOnly());
+        assertTrue(HistorialVentaService.class.getMethod("listarHistorial",java.time.LocalDate.class,java.time.LocalDate.class,java.time.LocalDate.class,String.class,java.math.BigDecimal.class,java.math.BigDecimal.class,gestion_comercial.entity.TipoVenta.class,gestion_comercial.entity.EstadoPedido.class).getAnnotation(Transactional.class).readOnly());
         assertTrue(HistorialVentaService.class.getMethod("buscarDetalle",Integer.class).getAnnotation(Transactional.class).readOnly());
     }
     @Test void controladorSoloExponeGet(){

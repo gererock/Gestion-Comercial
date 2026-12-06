@@ -1,6 +1,8 @@
 package gestion_comercial.controller;
 
 import gestion_comercial.dto.response.MedioPagoResponse;
+import gestion_comercial.entity.MedioPago;
+import gestion_comercial.exception.MedioPagoNoEncontradoException;
 
 import gestion_comercial.service.interfaces.IMedioPagoService;
 
@@ -43,8 +45,9 @@ public class MedioPagoClienteController {
     listarActivos() {
 
         return ResponseEntity.ok(
-                medioPagoService
-                        .listarActivos()
+                medioPagoService.listarActivos().stream()
+                        .filter(medio -> MedioPago.admiteCompraOnline(medio.nombre()))
+                        .toList()
         );
     }
 
@@ -61,11 +64,10 @@ public class MedioPagoClienteController {
             Integer idMedioPago
     ) {
 
-        return ResponseEntity.ok(
-                medioPagoService
-                        .buscarActivoPorId(
-                                idMedioPago
-                        )
-        );
+        MedioPagoResponse medio = medioPagoService.buscarActivoPorId(idMedioPago);
+        if (!MedioPago.admiteCompraOnline(medio.nombre())) {
+            throw new MedioPagoNoEncontradoException("El medio de pago no está disponible para compras online.");
+        }
+        return ResponseEntity.ok(medio);
     }
 }

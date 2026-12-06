@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Registrar reposición de stock | Todo Descartable</title>
+    <title>Gestionar stock | Todo Descartable</title>
     <link rel="stylesheet" href="/css/productos-stock.css">
     <link rel="stylesheet" href="/css/reposicion-stock.css">
 </head>
@@ -33,8 +33,8 @@
 <main class="contenedor reposicion-contenedor">
     <section class="titulo-pagina">
         <div>
-            <p class="ruta">Gestión / Stock / Reposición</p>
-            <h2>Registrar reposición de stock</h2>
+            <p class="ruta">Gestión / Stock</p>
+            <h2>Gestionar stock</h2>
             <p class="subtitulo">
                 Seleccioná un producto y registrá el ingreso de nueva mercadería.
             </p>
@@ -89,7 +89,7 @@
 
     <section id="seccionReposicion" class="card oculto">
         <div class="card-header">
-            <h3>2. Registrar reposición</h3>
+            <h3>2. Registrar operación</h3>
             <p>Verificá el producto y el stock antes de confirmar.</p>
         </div>
 
@@ -105,11 +105,25 @@
         <div class="stock-resumen">
             <span>Stock actual</span>
             <strong id="stockActual">0</strong>
+            <span>Stock mínimo: <strong id="stockMinimo">0</strong></span>
         </div>
 
         <form id="formReposicion" novalidate>
+            <div class="campo">
+                <label for="tipoOperacion">Tipo de operación</label>
+                <select id="tipoOperacion">
+                    <option value="REPOSICION">Reposición de mercadería</option>
+                    <option value="POSITIVO">Ajuste positivo</option>
+                    <option value="NEGATIVO">Ajuste negativo</option>
+                </select>
+            </div>
+            <div class="campo">
+                <label id="etiquetaObservacion" for="observacion">Observación (opcional)</label>
+                <textarea id="observacion" maxlength="500" rows="3"></textarea>
+            </div>
+            <p>Stock posterior estimado: <output id="stockEstimado" aria-live="polite">—</output></p>
             <div class="campo campo-cantidad">
-                <label for="cantidad">Cantidad a reponer</label>
+                <label for="cantidad">Cantidad</label>
                 <input id="cantidad" type="text" inputmode="numeric" maxlength="7"
                        autocomplete="off" placeholder="Ej.: 10">
                 <small>Ingresá un número entero entre 1 y 1.000.000.</small>
@@ -120,14 +134,14 @@
                     Cancelar
                 </button>
                 <button id="btnConfirmar" type="submit" class="btn btn-primary">
-                    Confirmar reposición
+                    Confirmar operación
                 </button>
             </div>
         </form>
     </section>
 
     <section id="resultadoReposicion" class="card resultado-reposicion oculto" aria-live="polite">
-        <h3>Reposición registrada</h3>
+        <h3>Operación registrada</h3>
         <div class="resultado-grid">
             <div><span>Producto</span><strong id="resultadoProducto">-</strong></div>
             <div><span>Cantidad</span><strong id="resultadoCantidad">-</strong></div>

@@ -82,6 +82,8 @@ public final class ProductoConsultaMapper {
 
                 producto.getPrecioVenta(),
 
+                Boolean.TRUE.equals(producto.getEnOferta()) ? producto.getPorcentajeDescuentoOferta() : null,
+
                 stockActual,
 
                 stockMinimo,

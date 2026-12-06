@@ -48,6 +48,9 @@ public class MovimientoStock {
     @Column(name = "clave_operacion", length = 36, unique = true)
     private String claveOperacion;
 
+    @Column(name = "observacion", length = 500)
+    private String observacion;
+
     public MovimientoStock() {
     }
 }

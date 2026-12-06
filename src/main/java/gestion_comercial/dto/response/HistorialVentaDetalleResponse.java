@@ -3,6 +3,7 @@ package gestion_comercial.dto.response;
 import gestion_comercial.entity.EstadoPago;
 import gestion_comercial.entity.EstadoPedido;
 import gestion_comercial.entity.MedioEntrega;
+import gestion_comercial.entity.LocalidadEnvio;
 import gestion_comercial.entity.TipoVenta;
 
 import java.math.BigDecimal;
@@ -40,7 +41,10 @@ public record HistorialVentaDetalleResponse(
 
         BigDecimal descuentoOferta,
 
-        BigDecimal total
+        BigDecimal total,
+        String direccionEnvio,
+        LocalidadEnvio localidadEnvio,
+        String descripcionPago
 
 ) {
 }

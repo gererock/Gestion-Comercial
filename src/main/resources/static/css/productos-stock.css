@@ -347,6 +347,7 @@ body {
 .tabla-contenedor {
 
     width: 100%;
+    overflow-x: auto;
 }
 
 
@@ -574,69 +575,6 @@ td {
 }
 
 
-/* =========================
-   DETALLE
-========================= */
-
-.detalle-header {
-
-    display: flex;
-
-    justify-content: space-between;
-
-    align-items: center;
-
-    gap: 16px;
-}
-
-
-.detalle-grid {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(
-            3,
-            minmax(
-                0,
-                1fr
-            )
-        );
-
-    gap: 16px;
-}
-
-
-.detalle-grid > div {
-
-    padding: 14px;
-
-    background:
-        #f8fafc;
-
-    border-radius: 8px;
-}
-
-
-.detalle-grid span {
-
-    display: block;
-
-    margin-bottom: 5px;
-
-    color:
-        var(--gris-texto);
-
-    font-size: 12px;
-}
-
-
-.detalle-grid strong {
-
-    font-size: 15px;
-}
-
-
 .oculto {
 
     display: none !important;
@@ -649,8 +587,7 @@ td {
 
 @media (max-width: 950px) {
 
-    .filtros-grid,
-    .detalle-grid {
+    .filtros-grid {
 
         grid-template-columns:
             repeat(
@@ -667,8 +604,7 @@ td {
 @media (max-width: 720px) {
 
     .header-contenido,
-    .titulo-pagina,
-    .detalle-header {
+    .titulo-pagina {
 
         align-items:
             stretch;
@@ -685,8 +621,7 @@ td {
     }
 
 
-    .filtros-grid,
-    .detalle-grid {
+    .filtros-grid {
 
         grid-template-columns:
             1fr;
@@ -784,12 +719,6 @@ td {
     td:last-child {
 
         border-bottom: 0;
-    }
-
-
-    td:last-child .btn {
-
-        width: 100%;
     }
 }
 

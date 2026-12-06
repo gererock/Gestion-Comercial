@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -43,6 +44,10 @@ public class ReposicionStockService implements IReposicionStockService {
         int cantidad = convertirCantidad(request.cantidad());
         Usuario usuario = obtenerAdministrador(emailUsuario);
 
+        String observacion = request.observacion() == null || request.observacion().isBlank()
+                ? null : request.observacion().strip();
+        movimientoStockRepository.bloquearClaveOperacion(request.claveOperacion());
+
         Producto producto = productoRepository
                 .buscarParaReponerStock(idProducto)
                 .orElseThrow(() -> error(
@@ -59,7 +64,8 @@ public class ReposicionStockService implements IReposicionStockService {
                     repetido,
                     producto,
                     usuario,
-                    cantidad
+                    cantidad,
+                    observacion
             );
         }
 
@@ -99,6 +105,7 @@ public class ReposicionStockService implements IReposicionStockService {
         movimiento.setStockPosterior(stockPosterior);
         movimiento.setFecha(fecha);
         movimiento.setClaveOperacion(request.claveOperacion());
+        movimiento.setObservacion(observacion);
 
         MovimientoStock guardado = movimientoStockRepository
                 .saveAndFlush(movimiento);
@@ -180,13 +187,15 @@ public class ReposicionStockService implements IReposicionStockService {
             MovimientoStock movimiento,
             Producto producto,
             Usuario usuario,
-            int cantidad
+            int cantidad,
+            String observacion
     ) {
         boolean coincide = movimiento.getProducto().getIdProducto()
                 .equals(producto.getIdProducto())
                 && movimiento.getUsuario().getIdUsuario()
                 .equals(usuario.getIdUsuario())
                 && movimiento.getCantidad().equals(cantidad)
+                && Objects.equals(movimiento.getObservacion(), observacion)
                 && TIPO_ENTRADA.equals(movimiento.getTipoMovimiento())
                 && ORIGEN_REPOSICION.equals(movimiento.getOrigen());
 
@@ -218,6 +227,7 @@ public class ReposicionStockService implements IReposicionStockService {
                 movimiento.getStockAnterior(),
                 movimiento.getStockPosterior(),
                 movimiento.getFecha(),
+                movimiento.getObservacion(),
                 mensaje
         );
     }

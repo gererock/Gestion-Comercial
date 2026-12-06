@@ -24,12 +24,6 @@ public record CatalogoProductoDetalleResponse(
 
         BigDecimal precioOferta,
 
-        Boolean tieneDescuentoMayorista,
-
-        Integer cantidadMinimaMayorista,
-
-        BigDecimal porcentajeDescuentoMayorista,
-
         Integer idCategoria,
 
         String categoria,
@@ -37,10 +31,6 @@ public record CatalogoProductoDetalleResponse(
         Integer idMarca,
 
         String marca,
-
-        Integer idGrupoCatalogo,
-
-        String grupoCatalogo,
 
         List<CatalogoImagenResponse> imagenes
 

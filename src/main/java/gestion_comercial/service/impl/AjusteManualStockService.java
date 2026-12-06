@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +48,10 @@ public class AjusteManualStockService implements IAjusteManualStockService {
         String tipoMovimiento = convertirTipoMovimiento(request.tipoAjuste());
         Usuario usuario = obtenerAdministrador(emailUsuario);
 
+        String observacion = request.observacion() == null || request.observacion().isBlank()
+                ? null : request.observacion().strip();
+        movimientoStockRepository.bloquearClaveOperacion(request.claveOperacion());
+
         Producto producto = productoRepository
                 .buscarParaAjustarStock(idProducto)
                 .orElseThrow(() -> error(
@@ -64,8 +69,13 @@ public class AjusteManualStockService implements IAjusteManualStockService {
                     producto,
                     usuario,
                     tipoMovimiento,
-                    cantidad
+                    cantidad,
+                    observacion
             );
+        }
+
+        if (observacion == null) {
+            throw error(HttpStatus.BAD_REQUEST, "El motivo del ajuste es obligatorio");
         }
 
         int stockAnterior = producto.getStockActual() == null
@@ -99,6 +109,7 @@ public class AjusteManualStockService implements IAjusteManualStockService {
         movimiento.setStockPosterior(stockPosterior);
         movimiento.setFecha(fecha);
         movimiento.setClaveOperacion(request.claveOperacion());
+        movimiento.setObservacion(observacion);
 
         MovimientoStock guardado = movimientoStockRepository
                 .saveAndFlush(movimiento);
@@ -224,13 +235,15 @@ public class AjusteManualStockService implements IAjusteManualStockService {
             Producto producto,
             Usuario usuario,
             String tipoMovimiento,
-            int cantidad
+            int cantidad,
+            String observacion
     ) {
         boolean coincide = movimiento.getProducto().getIdProducto()
                 .equals(producto.getIdProducto())
                 && movimiento.getUsuario().getIdUsuario()
                 .equals(usuario.getIdUsuario())
                 && movimiento.getCantidad().equals(cantidad)
+                && Objects.equals(movimiento.getObservacion(), observacion)
                 && tipoMovimiento.equals(movimiento.getTipoMovimiento())
                 && ORIGEN_AJUSTE_MANUAL.equals(movimiento.getOrigen());
 
@@ -262,6 +275,7 @@ public class AjusteManualStockService implements IAjusteManualStockService {
                 movimiento.getStockAnterior(),
                 movimiento.getStockPosterior(),
                 movimiento.getFecha(),
+                movimiento.getObservacion(),
                 mensaje
         );
     }

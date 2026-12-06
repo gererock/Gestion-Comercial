@@ -13,19 +13,16 @@ import java.util.List;
 
 import gestion_comercial.entity.Categoria;
 import gestion_comercial.entity.EstadoProducto;
-import gestion_comercial.entity.GrupoCatalogo;
 import gestion_comercial.entity.Marca;
 import gestion_comercial.entity.Producto;
 
 import gestion_comercial.exception.CategoriaNoEncontradaException;
-import gestion_comercial.exception.GrupoCatalogoNoEncontradoException;
 import gestion_comercial.exception.MarcaNoEncontradaException;
 import gestion_comercial.exception.ProductoNoEncontradoException;
 
 import gestion_comercial.mapper.ProductoMapper;
 
 import gestion_comercial.repository.CategoriaRespository;
-import gestion_comercial.repository.GrupoCatalogoRepository;
 import gestion_comercial.repository.MarcaRespository;
 import gestion_comercial.repository.ProductoRepository;
 
@@ -48,15 +45,11 @@ public class ProductoService
     private final MarcaRespository
             marcaRepository;
 
-    private final GrupoCatalogoRepository
-            grupoCatalogoRepository;
-
 
     public ProductoService(
             ProductoRepository productoRepository,
             CategoriaRespository categoriaRepository,
-            MarcaRespository marcaRepository,
-            GrupoCatalogoRepository grupoCatalogoRepository
+            MarcaRespository marcaRepository
     ) {
 
         this.productoRepository =
@@ -67,9 +60,6 @@ public class ProductoService
 
         this.marcaRepository =
                 marcaRepository;
-
-        this.grupoCatalogoRepository =
-                grupoCatalogoRepository;
     }
 
 
@@ -82,11 +72,9 @@ public class ProductoService
     public ProductoResponse crear(
             ProductoCreateRequest request
     ) {
-
-        validarMayorista(
-                request.cantidadMinimaMayorista(),
-                request.porcentajeDescuentoMayorista()
-        );
+        if (request.idGrupoCatalogo() != null) {
+            throw new IllegalArgumentException("La asignación de grupos de catálogo ya no está disponible");
+        }
 
         validarOferta(
                 request.enOferta(),
@@ -121,12 +109,6 @@ public class ProductoService
         asignarMarca(
                 producto,
                 request.idMarca()
-        );
-
-
-        asignarGrupoCatalogo(
-                producto,
-                request.idGrupoCatalogo()
         );
 
 
@@ -244,17 +226,14 @@ public class ProductoService
             Integer id,
             ProductoUpdateRequest request
     ) {
+        if (request.idGrupoCatalogo() != null) {
+            throw new IllegalArgumentException("La asignación de grupos de catálogo ya no está disponible");
+        }
 
         Producto producto =
-                buscarProducto(
+                buscarProductoParaModificar(
                         id
                 );
-
-
-        validarMayorista(
-                request.cantidadMinimaMayorista(),
-                request.porcentajeDescuentoMayorista()
-        );
 
 
         validarOferta(
@@ -275,26 +254,16 @@ public class ProductoService
         );
 
 
-        producto.setCategoria(
-                obtenerCategoria(
-                        request.idCategoria()
-                )
-        );
+        if (producto.getCategoria() == null
+                || !producto.getCategoria().getId().equals(request.idCategoria())) {
+            producto.setCategoria(obtenerCategoria(request.idCategoria()));
+        }
 
 
-        producto.setMarca(
-                obtenerMarca(
-                        request.idMarca()
-                )
-        );
-
-
-        producto.setGrupoCatalogo(
-                resolverGrupoCatalogoParaModificacion(
-                        producto,
-                        request.idGrupoCatalogo()
-                )
-        );
+        if (producto.getMarca() == null
+                || !producto.getMarca().getId().equals(request.idMarca())) {
+            producto.setMarca(obtenerMarca(request.idMarca()));
+        }
 
 
         producto.setPrecioCosto(
@@ -316,16 +285,6 @@ public class ProductoService
                     request.stockMinimo()
             );
         }
-
-
-        producto.setCantidadMinimaMayorista(
-                request.cantidadMinimaMayorista()
-        );
-
-
-        producto.setPorcentajeDescuentoMayorista(
-                request.porcentajeDescuentoMayorista()
-        );
 
 
         producto.setEnOferta(
@@ -351,9 +310,7 @@ public class ProductoService
         }
 
 
-        producto.setEstado(
-                request.estado()
-        );
+        cambiarEstado(producto, request.estado());
 
 
         producto.setPublicadoOnline(
@@ -384,7 +341,7 @@ public class ProductoService
     ) {
 
         Producto producto =
-                buscarProducto(
+                buscarProductoParaModificar(
                         id
                 );
 
@@ -401,21 +358,7 @@ public class ProductoService
         }
 
 
-        if (
-                producto.getEstado()
-                        ==
-                EstadoProducto.DISCONTINUADO
-        ) {
-
-            throw new IllegalArgumentException(
-                    "Un producto discontinuado no puede pausarse"
-            );
-        }
-
-
-        producto.setEstado(
-                EstadoProducto.PAUSADO
-        );
+        cambiarEstado(producto, EstadoProducto.PAUSADO);
 
 
         Producto productoGuardado =
@@ -441,7 +384,7 @@ public class ProductoService
     ) {
 
         Producto producto =
-                buscarProducto(
+                buscarProductoParaModificar(
                         id
                 );
 
@@ -458,9 +401,7 @@ public class ProductoService
         }
 
 
-        producto.setEstado(
-                EstadoProducto.DISCONTINUADO
-        );
+        cambiarEstado(producto, EstadoProducto.DISCONTINUADO);
 
 
         Producto productoGuardado =
@@ -493,35 +434,6 @@ public class ProductoService
                                         "No existe un producto con este ID"
                                 )
                 );
-    }
-
-
-    // =========================================
-    // MAYORISTA
-    // =========================================
-
-    private void validarMayorista(
-            Integer cantidadMinima,
-            java.math.BigDecimal porcentaje
-    ) {
-
-        boolean tieneCantidad =
-                cantidadMinima != null;
-
-        boolean tienePorcentaje =
-                porcentaje != null;
-
-
-        if (
-                tieneCantidad
-                        !=
-                tienePorcentaje
-        ) {
-
-            throw new IllegalArgumentException(
-                    "Para configurar descuento mayorista debe indicar cantidad mínima y porcentaje de descuento"
-            );
-        }
     }
 
 
@@ -689,98 +601,17 @@ public class ProductoService
     }
 
 
-    // =========================================
-    // GRUPO DE CATÁLOGO - US63
-    // =========================================
-
-    private void asignarGrupoCatalogo(
-            Producto producto,
-            Integer idGrupoCatalogo
-    ) {
-
-        if (idGrupoCatalogo == null) {
-            return;
-        }
-
-
-        producto.setGrupoCatalogo(
-                obtenerGrupoCatalogoActivo(
-                        idGrupoCatalogo
-                )
-        );
+    private Producto buscarProductoParaModificar(Integer id) {
+        return productoRepository.buscarParaModificar(id)
+                .orElseThrow(() -> new ProductoNoEncontradoException("No existe un producto con este ID"));
     }
 
-
-    private GrupoCatalogo resolverGrupoCatalogoParaModificacion(
-            Producto producto,
-            Integer idGrupoCatalogo
-    ) {
-
-        if (
-                idGrupoCatalogo == null
-        ) {
-
-            return null;
+    private void cambiarEstado(Producto producto, EstadoProducto destino) {
+        if (producto.getEstado() == EstadoProducto.DISCONTINUADO && destino == EstadoProducto.PAUSADO) {
+            throw new IllegalArgumentException("Un producto discontinuado no puede pausarse");
         }
-
-
-        GrupoCatalogo grupoActual =
-                producto.getGrupoCatalogo();
-
-
-        if (
-                grupoActual != null
-                        &&
-                grupoActual
-                        .getIdGrupoCatalogo()
-                        .equals(
-                                idGrupoCatalogo
-                        )
-        ) {
-
-            return grupoActual;
-        }
-
-
-        return obtenerGrupoCatalogoActivo(
-                idGrupoCatalogo
-        );
+        producto.setEstado(destino);
     }
-
-
-    private GrupoCatalogo obtenerGrupoCatalogoActivo(
-            Integer idGrupoCatalogo
-    ) {
-
-        GrupoCatalogo grupoCatalogo =
-                grupoCatalogoRepository
-                        .findById(
-                                idGrupoCatalogo
-                        )
-                        .orElseThrow(
-                                () ->
-                                        new GrupoCatalogoNoEncontradoException(
-                                                "No se encontró el grupo de catálogo seleccionado"
-                                        )
-                        );
-
-
-        if (
-                !Boolean.TRUE.equals(
-                        grupoCatalogo.getActivo()
-                )
-        ) {
-
-            throw new IllegalArgumentException(
-                    "El grupo de catálogo seleccionado está inactivo"
-            );
-        }
-
-
-        return grupoCatalogo;
-    }
-
-
     // =========================================
     // DESCRIPCIÓN
     // =========================================

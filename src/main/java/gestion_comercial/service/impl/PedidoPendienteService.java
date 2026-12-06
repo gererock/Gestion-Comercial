@@ -7,7 +7,6 @@ import gestion_comercial.entity.EstadoPedido;
 import gestion_comercial.entity.MedioEntrega;
 import gestion_comercial.entity.Pedido;
 import gestion_comercial.entity.TipoVenta;
-import gestion_comercial.exception.PedidoNoEncontradoException;
 import gestion_comercial.repository.PedidoRepository;
 import gestion_comercial.service.interfaces.IPedidoPendienteService;
 
@@ -99,16 +98,8 @@ public class PedidoPendienteService implements IPedidoPendienteService {
                     root.get("estadoPedido").in(ESTADOS_PENDIENTES)
             );
 
-            // Filtro por estado del pedido.
-            if (estadoPedido != null) {
-
-                filtros.add(
-                        cb.equal(
-                                root.get("estadoPedido"),
-                                estadoPedido
-                        )
-                );
-            }
+            EstadoPedido estado = estadoPedido == null ? EstadoPedido.PENDIENTE_APROBACION : estadoPedido;
+            filtros.add(cb.equal(root.get("estadoPedido"), estado));
 
             // Filtro por modalidad de entrega.
             if (medioEntrega != null) {
@@ -201,38 +192,6 @@ public class PedidoPendienteService implements IPedidoPendienteService {
                     filtros.toArray(new Predicate[0])
             );
         };
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PedidoPendienteResponse buscarPendiente(Integer idPedido) {
-
-        if (idPedido == null || idPedido <= 0) {
-
-            throw new PedidoNoEncontradoException(
-                    "El pedido pendiente indicado no existe"
-            );
-        }
-
-        Pedido pedido = pedidoRepository
-                .findByIdPedidoAndTipoVentaAndClienteIsNotNull(
-                        idPedido,
-                        TipoVenta.ONLINE
-                )
-                .orElseThrow(
-                        () -> new PedidoNoEncontradoException(
-                                "El pedido pendiente indicado no existe"
-                        )
-                );
-
-        if (!ESTADOS_PENDIENTES.contains(pedido.getEstadoPedido())) {
-
-            throw new PedidoNoEncontradoException(
-                    "El pedido pendiente indicado no existe"
-            );
-        }
-
-        return convertirResponse(pedido);
     }
 
     private PedidoPendienteResponse convertirResponse(Pedido pedido) {

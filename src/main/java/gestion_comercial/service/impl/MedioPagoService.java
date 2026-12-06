@@ -6,6 +6,7 @@ import gestion_comercial.dto.response.MedioPagoResponse;
 import gestion_comercial.entity.MedioPago;
 
 import gestion_comercial.exception.MedioPagoDuplicadoException;
+import gestion_comercial.exception.MedioPagoConflictoException;
 import gestion_comercial.exception.MedioPagoNoEncontradoException;
 
 import gestion_comercial.mapper.MedioPagoMapper;
@@ -48,6 +49,7 @@ public class MedioPagoService
     public MedioPagoResponse crear(
             MedioPagoRequest request
     ) {
+        medioPagoRepository.bloquearAdministracion();
 
         String nombre =
                 normalizarNombre(
@@ -200,10 +202,7 @@ public class MedioPagoService
             MedioPagoRequest request
     ) {
 
-        MedioPago medioPago =
-                obtenerEntidad(
-                        idMedioPago
-                );
+        MedioPago medioPago = bloquearParaModificar(idMedioPago);
 
 
         String nombre =
@@ -228,9 +227,16 @@ public class MedioPagoService
         }
 
 
-        medioPago.setNombre(
-                nombre
-        );
+        if (!medioPago.getNombre().equals(nombre)) {
+            if (medioPagoRepository.tieneOperacionesHistoricas(idMedioPago)) {
+                throw new MedioPagoConflictoException(
+                        "No se puede renombrar un medio de pago asociado a pedidos o gastos.");
+            }
+            if (!MedioPago.admiteCompraOnline(nombre)) {
+                verificarOtraOpcionOnline(medioPago);
+            }
+        }
+        medioPago.setNombre(nombre);
 
 
         MedioPago guardado =
@@ -256,15 +262,13 @@ public class MedioPagoService
             Boolean activo
     ) {
 
-        MedioPago medioPago =
-                obtenerEntidad(
-                        idMedioPago
-                );
+        MedioPago medioPago = bloquearParaModificar(idMedioPago);
 
 
-        medioPago.setActivo(
-                activo
-        );
+        if (Boolean.FALSE.equals(activo)) {
+            verificarOtraOpcionOnline(medioPago);
+        }
+        medioPago.setActivo(activo);
 
 
         MedioPago guardado =
@@ -344,6 +348,21 @@ public class MedioPagoService
     // =========================================
     // OBTENER ENTIDAD
     // =========================================
+
+    private MedioPago bloquearParaModificar(Integer id) {
+        medioPagoRepository.bloquearAdministracion();
+        return medioPagoRepository.buscarParaModificar(id)
+                .orElseThrow(() -> new MedioPagoNoEncontradoException("No existe un medio de pago con ese ID"));
+    }
+
+    private void verificarOtraOpcionOnline(MedioPago medioPago) {
+        if (Boolean.TRUE.equals(medioPago.getActivo()) && MedioPago.admiteCompraOnline(medioPago.getNombre())
+                && medioPagoRepository.findByActivoOrderByNombreAsc(true).stream()
+                        .noneMatch(otro -> !otro.getIdMedioPago().equals(medioPago.getIdMedioPago())
+                                && MedioPago.admiteCompraOnline(otro.getNombre()))) {
+            throw new MedioPagoConflictoException("Debe quedar al menos un medio de pago activo para compras online.");
+        }
+    }
 
     private MedioPago obtenerEntidad(
             Integer idMedioPago

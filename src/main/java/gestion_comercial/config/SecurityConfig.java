@@ -151,28 +151,19 @@ public class SecurityConfig {
                                         )
 
 
-                                        // =========================
-                                        // GRUPOS DE CATÁLOGO
-                                        // =========================
+                                        .requestMatchers("/api/medios-pago", "/api/medios-pago/**",
+                                                "/api/configuracion-comercio", "/api/configuracion-comercio/**")
+                                        .hasRole("ADMINISTRADOR")
 
-                                        .requestMatchers(
-                                                HttpMethod.GET,
-                                                "/api/grupos-catalogo",
-                                                "/api/grupos-catalogo/**"
-                                        )
-                                        .hasAnyRole(
-                                                "ADMINISTRADOR",
-                                                "VENDEDOR"
-                                        )
-
-
-                                        .requestMatchers(
-                                                "/api/grupos-catalogo",
-                                                "/api/grupos-catalogo/**"
-                                        )
-                                        .hasRole(
-                                                "ADMINISTRADOR"
-                                        )
+                                        .requestMatchers("/api/grupos-catalogo", "/api/grupos-catalogo/**",
+                                                "/api/admin/stock/productos-bajo-stock",
+                                                "/api/admin/clientes-usuarios", "/api/admin/clientes-usuarios/**",
+                                                "/api/admin/gastos", "/api/admin/gastos/**",
+                                                "/api/admin/categorias-gasto", "/api/admin/categorias-gasto/**",
+                                                "/api/admin/ticket-promedio", "/api/admin/ticket-promedio/**",
+                                                "/api/admin/clientes-frecuentes", "/api/admin/clientes-frecuentes/**",
+                                                "/api/admin/clientes/*/descuento", "/api/admin/clientes/*/nota-interna")
+                                        .denyAll()
 
 
                                         // =========================

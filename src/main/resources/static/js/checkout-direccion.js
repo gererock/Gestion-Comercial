@@ -226,10 +226,6 @@
         false;
 
 
-    let continuando =
-        false;
-
-
     // =========================================
     // INICIO
     // =========================================
@@ -521,63 +517,6 @@
         actualizarOpcionesLocalidad();
     }
 
-
-
-    function cumpleCondicionesGeneralesEnvio() {
-
-        if (
-            !configuracionEnvio
-        ) {
-
-            return false;
-        }
-
-
-        const subtotal =
-            Number(
-                Carrito.obtenerSubtotal()
-            );
-
-
-        const montoMinimo =
-            Number(
-                configuracionEnvio
-                    .montoMinimoEnvio
-            );
-
-
-        if (
-            !Number.isFinite(
-                subtotal
-            )
-            ||
-            !Number.isFinite(
-                montoMinimo
-            )
-        ) {
-
-            return false;
-        }
-
-
-        if (
-            subtotal < montoMinimo
-        ) {
-
-            return false;
-        }
-
-
-        const hayLocalidadHabilitada =
-            configuracionEnvio
-                .permiteEnvioVillaMaria
-            ||
-            configuracionEnvio
-                .permiteEnvioVillaNueva;
-
-
-        return hayLocalidadHabilitada;
-    }
 
 
     function actualizarOpcionesLocalidad() {
@@ -1570,223 +1509,17 @@
     // CONTINUAR
     // =========================================
 
-    async function validarYContinuar() {
-
-        if (
-            continuando
-        ) {
-
-            return;
-        }
-
-
+    function validarYContinuar() {
         ocultarMensaje();
-
-
-        const valor =
-            sessionStorage.getItem(
-                CLAVE_DIRECCION
-            );
-
-
-        const idDireccionEnvio =
-            Number(
-                valor
-            );
-
-
-        if (
-            !valor
-            ||
-            !Number.isInteger(
-                idDireccionEnvio
-            )
-            ||
-            idDireccionEnvio <= 0
-        ) {
-
-            mostrarMensaje(
-                'Seleccioná o registrá una dirección para continuar.',
-                'error'
-            );
-
-
+        const id = Number(sessionStorage.getItem(CLAVE_DIRECCION));
+        const seleccion = direcciones.find(direccion =>
+            Number(direccion.idDireccionEnvio) === id && direccion.habilitadaParaEnvio === true);
+        if (!seleccion) {
+            mostrarMensaje('Seleccioná o registrá una dirección para continuar.', 'error');
             return;
         }
-
-
-        continuando =
-            true;
-
-
-        botonContinuar.disabled =
-            true;
-
-
-        const textoOriginal =
-            botonContinuar.textContent;
-
-
-        botonContinuar.textContent =
-            'Validando...';
-
-
-        try {
-                await cargarConfiguracionEnvio();
-
-
-            if (
-                !cumpleCondicionesGeneralesEnvio()
-            ) {
-
-                sessionStorage.removeItem(
-                    CLAVE_DIRECCION
-                );
-
-
-                window.location.href =
-                    '/cliente/checkout-entrega.html';
-
-
-                return;
-            }
-
-            const response =
-                await Auth.fetchAutenticado(
-                    `${API_DIRECCIONES}/${idDireccionEnvio}`,
-                    {
-                        headers: {
-                            'Accept':
-                                'application/json'
-                        }
-                    }
-                );
-
-
-            if (
-                !response
-            ) {
-
-                return;
-            }
-
-
-            if (
-                !response.ok
-            ) {
-
-                sessionStorage.removeItem(
-                    CLAVE_DIRECCION
-                );
-
-
-                await cargarConfiguracionEnvio();
-
-
-                if (
-                    !cumpleCondicionesGeneralesEnvio()
-                ) {
-
-                    sessionStorage.removeItem(
-                        CLAVE_DIRECCION
-                    );
-
-
-                    window.location.href =
-                        '/cliente/checkout-entrega.html';
-
-
-                    return;
-                }
-
-
-                await cargarDirecciones();
-
-
-                throw new Error(
-                    await obtenerMensajeError(
-                        response
-                    )
-                );
-            }
-
-
-            const direccion =
-                await response.json();
-
-
-            if (
-                !direccion
-                ||
-                Number(
-                    direccion.idDireccionEnvio
-                )
-                !==
-                idDireccionEnvio
-                ||
-                direccion
-                    .habilitadaParaEnvio
-                !== true
-            ) {
-
-                sessionStorage.removeItem(
-                    CLAVE_DIRECCION
-                );
-
-
-                await cargarDirecciones();
-
-
-                throw new Error(
-                    'La dirección seleccionada ya no está disponible para envío.'
-                );
-            }
-
-
-            sessionStorage.setItem(
-                CLAVE_DIRECCION,
-                String(
-                    direccion
-                        .idDireccionEnvio
-                )
-            );
-
-
-            window.location.href =
-                '/cliente/checkout-confirmar.html';
-
-
-        } catch (error) {
-
-            console.error(
-                'Error al validar dirección:',
-                error
-            );
-
-
-            mostrarMensaje(
-                error.message
-                ||
-                'No se pudo validar la dirección.',
-                'error'
-            );
-
-
-        } finally {
-
-            continuando =
-                false;
-
-
-            botonContinuar.disabled =
-                false;
-
-
-            botonContinuar.textContent =
-                textoOriginal;
-        }
+        window.location.href = '/cliente/checkout-confirmar.html';
     }
-
 
     // =========================================
     // ESTADOS

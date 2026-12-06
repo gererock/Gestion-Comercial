@@ -65,3 +65,7 @@
         flex-direction: column;
     }
 }
+
+#movimientosBody td {
+    overflow-wrap: anywhere;
+}

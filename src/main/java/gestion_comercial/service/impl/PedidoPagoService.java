@@ -2,316 +2,98 @@ package gestion_comercial.service.impl;
 
 import gestion_comercial.dto.request.EstadoPagoPedidoRequest;
 import gestion_comercial.dto.response.EstadoPagoPedidoResponse;
-
 import gestion_comercial.entity.EstadoPago;
 import gestion_comercial.entity.EstadoPedido;
 import gestion_comercial.entity.Pedido;
 import gestion_comercial.entity.TipoVenta;
-
 import gestion_comercial.exception.EstadoPagoPedidoInvalidoException;
 import gestion_comercial.exception.PedidoNoEncontradoException;
-
 import gestion_comercial.repository.PedidoRepository;
-
 import gestion_comercial.service.interfaces.IPedidoPagoService;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-
+import java.util.Objects;
 
 @Service
-public class PedidoPagoService
-        implements IPedidoPagoService {
-
-    private final PedidoRepository
-            pedidoRepository;
-
-
-    public PedidoPagoService(
-            PedidoRepository pedidoRepository
-    ) {
-
-        this.pedidoRepository =
-                pedidoRepository;
-    }
-
-
-    // =========================================
-    // CONSULTAR ESTADO DE PAGO - US20
-    // =========================================
+@RequiredArgsConstructor
+public class PedidoPagoService implements IPedidoPagoService {
+    private final PedidoRepository pedidoRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public EstadoPagoPedidoResponse consultar(
-            Integer idPedido
-    ) {
-
-        Pedido pedido =
-                obtenerPedidoOnline(
-                        idPedido
-                );
-
-
-        return convertirResponse(
-                pedido
-        );
+    public EstadoPagoPedidoResponse consultar(Integer idPedido) {
+        return convertirResponse(validarPedido(pedidoRepository.findById(validarId(idPedido)).orElseThrow(
+                () -> new PedidoNoEncontradoException("El pedido indicado no existe"))));
     }
-
-
-    // =========================================
-    // ACTUALIZAR ESTADO DE PAGO - US20
-    // =========================================
 
     @Override
     @Transactional
-    public EstadoPagoPedidoResponse actualizar(
+    public EstadoPagoPedidoResponse actualizar(Integer idPedido, EstadoPagoPedidoRequest request) {
+        Pedido pedido = validarPedido(pedidoRepository.buscarPorIdParaDecision(validarId(idPedido)).orElseThrow(
+                () -> new PedidoNoEncontradoException("El pedido indicado no existe")));
+        EstadoPago nuevoEstado = request.estadoPago();
 
-            Integer idPedido,
-
-            EstadoPagoPedidoRequest request
-    ) {
-
-        Pedido pedido =
-                obtenerPedidoOnline(
-                        idPedido
-                );
-
-
-        EstadoPago nuevoEstado =
-                request.estadoPago();
-
-
-        if (
-                nuevoEstado == null
-        ) {
-
-            throw new EstadoPagoPedidoInvalidoException(
-                    "El estado de pago es obligatorio"
-            );
+        if (nuevoEstado == null) {
+            throw new EstadoPagoPedidoInvalidoException("El estado de pago es obligatorio");
+        }
+        if (pedido.getEstadoPedido() == EstadoPedido.CANCELADO && nuevoEstado == EstadoPago.PAGADO) {
+            throw new EstadoPagoPedidoInvalidoException("No se puede marcar como pagado un pedido cancelado");
         }
 
-
-        if (
-                pedido.getMedioPago()
-                == null
-        ) {
-
-            throw new EstadoPagoPedidoInvalidoException(
-                    "El pedido no tiene un medio de pago asociado"
-            );
+        String descripcion = nuevoEstado == EstadoPago.PENDIENTE
+                ? normalizarDescripcion(request.descripcionPago()) : null;
+        if (pedido.getEstadoPago() != nuevoEstado || !Objects.equals(pedido.getDescripcionPago(), descripcion)) {
+            pedido.setEstadoPago(nuevoEstado);
+            pedido.setDescripcionPago(descripcion);
+            pedido.setFechaActualizacion(LocalDateTime.now());
         }
-
-
-        if (
-                pedido.getEstadoPedido()
-                ==
-                EstadoPedido.CANCELADO
-                &&
-                nuevoEstado
-                ==
-                EstadoPago.PAGADO
-        ) {
-
-            throw new EstadoPagoPedidoInvalidoException(
-                    "No se puede marcar como pagado un pedido cancelado"
-            );
-        }
-
-
-        String descripcion =
-                normalizarDescripcion(
-                        request.descripcionPago()
-                );
-
-
-        pedido.setEstadoPago(
-                nuevoEstado
-        );
-
-
-        /*
-         * Una descripción de pago pendiente tiene sentido
-         * únicamente mientras el pago permanezca pendiente.
-         *
-         * Al marcar como PAGADO eliminamos la descripción
-         * anterior para no dejar información contradictoria.
-         */
-
-        pedido.setDescripcionPago(
-
-                nuevoEstado
-                        ==
-                        EstadoPago.PENDIENTE
-
-                        ? descripcion
-
-                        : null
-        );
-
-
-        pedido.setFechaActualizacion(
-                LocalDateTime.now()
-        );
-
-
-        Pedido guardado =
-                pedidoRepository.save(
-                        pedido
-                );
-
-
-        return convertirResponse(
-                guardado
-        );
+        return convertirResponse(pedido);
     }
 
-
-    // =========================================
-    // OBTENER PEDIDO ONLINE
-    // =========================================
-
-    private Pedido obtenerPedidoOnline(
-            Integer idPedido
-    ) {
-
-        if (
-                idPedido == null
-                ||
-                idPedido <= 0
-        ) {
-
-            throw new PedidoNoEncontradoException(
-                    "El pedido indicado no existe"
-            );
+    private Integer validarId(Integer idPedido) {
+        if (idPedido == null || idPedido <= 0) {
+            throw new PedidoNoEncontradoException("El pedido indicado no existe");
         }
+        return idPedido;
+    }
 
-
-        Pedido pedido =
-                pedidoRepository
-                        .findById(
-                                idPedido
-                        )
-                        .orElseThrow(
-                                () ->
-                                        new PedidoNoEncontradoException(
-                                                "El pedido indicado no existe"
-                                        )
-                        );
-
-
-        /*
-         * Las ventas locales gestionarán su pago
-         * mediante US26.
-         */
-
-        if (
-                pedido.getTipoVenta()
-                !=
-                TipoVenta.ONLINE
-        ) {
-
-            throw new EstadoPagoPedidoInvalidoException(
-                    "Esta funcionalidad solo permite gestionar pagos de pedidos online"
-            );
+    private Pedido validarPedido(Pedido pedido) {
+        if (pedido.getTipoVenta() != TipoVenta.ONLINE) {
+            throw new EstadoPagoPedidoInvalidoException("Esta funcionalidad solo permite gestionar pagos de pedidos online");
         }
-
-
+        if (pedido.getMedioPago() == null) {
+            throw new EstadoPagoPedidoInvalidoException("El pedido no tiene un medio de pago asociado");
+        }
         return pedido;
     }
 
-
-    // =========================================
-    // DESCRIPCIÓN
-    // =========================================
-
-    private String normalizarDescripcion(
-            String descripcion
-    ) {
-
-        if (
-                descripcion == null
-        ) {
-
+    private String normalizarDescripcion(String descripcion) {
+        if (descripcion == null || descripcion.isBlank()) {
             return null;
         }
 
-
-        String normalizada =
-                descripcion
-                        .trim()
-                        .replaceAll(
-                                "\\s+",
-                                " "
-                        );
-
-
-        /*
-         * La descripción es opcional.
-         */
-
-        if (
-                normalizada.isEmpty()
-        ) {
-
-            return null;
+        String texto = descripcion.strip().replaceAll("\\s+", " ");
+        if (texto.length() > 500) {
+            throw new EstadoPagoPedidoInvalidoException("La descripción no puede superar los 500 caracteres");
         }
-
-
-        /*
-         * Si se escribe una descripción,
-         * debe contener información real.
-         *
-         * Evita entradas como:
-         * @@@@
-         * ####
-         */
-
-        if (
-                !normalizada.matches(
-                        ".*[\\p{L}\\p{N}].*"
-                )
-        ) {
-
-            throw new EstadoPagoPedidoInvalidoException(
-                    "La descripción del pago no es válida"
-            );
+        if (!texto.matches(".*[\\p{L}\\p{N}].*")) {
+            throw new EstadoPagoPedidoInvalidoException("La descripción del pago no es válida");
         }
-
-
-        return normalizada;
+        return texto;
     }
 
-
-    // =========================================
-    // RESPONSE
-    // =========================================
-
-    private EstadoPagoPedidoResponse
-    convertirResponse(
-            Pedido pedido
-    ) {
-
+    private EstadoPagoPedidoResponse convertirResponse(Pedido pedido) {
         return new EstadoPagoPedidoResponse(
-
                 pedido.getIdPedido(),
-
                 pedido.getNumeroPedido(),
-
                 pedido.getEstadoPedido(),
-
                 pedido.getEstadoPago(),
-
                 pedido.getDescripcionPago(),
-
-                pedido.getMedioPago()
-                        .getIdMedioPago(),
-
-                pedido.getMedioPago()
-                        .getNombre(),
-
-                pedido.getFechaActualizacion()
-        );
+                pedido.getMedioPago().getIdMedioPago(),
+                pedido.getMedioPago().getNombre(),
+                pedido.getFechaActualizacion());
     }
 }

@@ -9,13 +9,9 @@ import java.util.List;
 
 public interface ICatalogoPublicoService {
 
-    List<CatalogoItemResponse> listar();
-
-
     List<CatalogoItemResponse> listar(
             String nombre,
-            Integer idCategoria,
-            Integer idMarca
+            Integer idCategoria
     );
 
 

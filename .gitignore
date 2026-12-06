@@ -38,3 +38,6 @@ build/
 
 # Imágenes cargadas por la aplicación
 /uploads/
+
+# PostgreSQL, credenciales cifradas y herramientas locales del Trabajo Final
+/.tf-local/

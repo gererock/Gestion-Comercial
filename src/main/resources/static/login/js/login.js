@@ -149,6 +149,11 @@
         );
 
 
+    const volverAlCheckout = parametros.get('checkout') === '1';
+    if (volverAlCheckout) {
+        document.querySelector('a[href="/registro/index.html"]').href = '/registro/index.html?checkout=1';
+    }
+
     if (
         parametros.get('registro') ===
         'exitoso'
@@ -169,7 +174,7 @@
         window.history.replaceState(
             {},
             document.title,
-            '/login/index.html'
+            volverAlCheckout ? '/login/index.html?checkout=1' : '/login/index.html'
         );
     }
 
@@ -454,9 +459,11 @@
                 );
 
 
-                Auth.redirigirSegunRol(
-                    data.rol
-                );
+                if (volverAlCheckout && data.rol === 'CLIENTE') {
+                    window.location.href = '/cliente/checkout-medio-pago.html';
+                } else {
+                    Auth.redirigirSegunRol(data.rol);
+                }
 
 
             } catch (error) {

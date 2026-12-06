@@ -57,19 +57,22 @@ public class PedidoDecisionService implements IPedidoDecisionService {
             );
         }
 
+        LocalDateTime ahora = LocalDateTime.now();
         for (LineaDecision linea : lineas) {
             validarProductoActivo(linea.producto());
-
-            if (!tieneReservaActiva(linea.reserva())) {
-                validarStock(linea.detalle(), linea.producto());
+            ReservaStock reserva = linea.reserva();
+            if (reserva != null && reserva.getEstado() == EstadoReservaStock.CONSUMIDA) {
+                throw new PedidoDecisionInvalidaException("El pedido ya contiene una reserva consumida");
             }
-        }
-
-        LocalDateTime ahora = LocalDateTime.now();
-
-        for (LineaDecision linea : lineas) {
-            if (!tieneReservaActiva(linea.reserva())) {
-                reservarStock(linea, usuario, ahora);
+            int solicitadas = cantidadValida(linea.detalle());
+            int reservadas = tieneReservaActiva(reserva) ? reserva.getCantidad() : 0;
+            if (reservadas > solicitadas) {
+                throw new PedidoDecisionInvalidaException("La reserva supera la cantidad solicitada");
+            }
+            int faltantes = solicitadas - reservadas;
+            if (faltantes > 0) {
+                validarStock(linea.producto(), faltantes);
+                reservarStock(linea, faltantes, solicitadas, usuario, ahora);
             }
         }
 
@@ -191,11 +194,7 @@ public class PedidoDecisionService implements IPedidoDecisionService {
         }
     }
 
-    private void validarStock(
-            DetallePedido detalle,
-            Producto producto
-    ) {
-        int cantidad = cantidadValida(detalle);
+    private void validarStock(Producto producto, int cantidad) {
         int stock = producto.getStockActual() == null
                 ? 0
                 : producto.getStockActual();
@@ -210,10 +209,11 @@ public class PedidoDecisionService implements IPedidoDecisionService {
 
     private void reservarStock(
             LineaDecision linea,
+            int cantidad,
+            int cantidadTotal,
             Usuario usuario,
             LocalDateTime ahora
     ) {
-        int cantidad = cantidadValida(linea.detalle());
         Producto producto = linea.producto();
         int stockAnterior = producto.getStockActual();
         int stockPosterior = stockAnterior - cantidad;
@@ -227,9 +227,11 @@ public class PedidoDecisionService implements IPedidoDecisionService {
             reserva.setDetallePedido(linea.detalle());
         }
 
-        reserva.setCantidad(cantidad);
+        if (!tieneReservaActiva(reserva)) {
+            reserva.setFechaReserva(ahora);
+        }
+        reserva.setCantidad(cantidadTotal);
         reserva.setEstado(EstadoReservaStock.ACTIVA);
-        reserva.setFechaReserva(ahora);
         reserva.setFechaCierre(null);
         reservaStockRepository.save(reserva);
 

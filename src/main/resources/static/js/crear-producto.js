@@ -12,9 +12,6 @@
     const API_MARCAS =
         "/api/marcas?activa=true";
 
-    const API_GRUPOS =
-        "/api/grupos-catalogo?activo=true";
-
 
     let guardando = false;
 
@@ -110,10 +107,6 @@
             "marca"
         );
 
-    const grupoCatalogo =
-        document.getElementById(
-            "grupoCatalogo"
-        );
 
     const precioCosto =
         document.getElementById(
@@ -135,15 +128,7 @@
             "stockMinimo"
         );
 
-    const cantidadMinimaMayorista =
-        document.getElementById(
-            "cantidadMinimaMayorista"
-        );
 
-    const porcentajeMayorista =
-        document.getElementById(
-            "porcentajeMayorista"
-        );
 
     const enOferta =
         document.getElementById(
@@ -244,8 +229,7 @@
 
             const [
                 categorias,
-                marcas,
-                grupos
+                marcas
             ] =
                 await Promise.all([
                     obtenerOpciones(
@@ -253,9 +237,6 @@
                     ),
                     obtenerOpciones(
                         API_MARCAS
-                    ),
-                    obtenerOpciones(
-                        API_GRUPOS
                     )
                 ]);
 
@@ -275,15 +256,6 @@
                 "id_marca",
                 "nombre",
                 "Sin marca"
-            );
-
-
-            cargarSelect(
-                grupoCatalogo,
-                grupos,
-                "idGrupoCatalogo",
-                "nombreVisible",
-                "Sin grupo"
             );
 
 
@@ -524,11 +496,6 @@
                     marca.value
                 ),
 
-            idGrupoCatalogo:
-                valorEnteroONull(
-                    grupoCatalogo.value
-                ),
-
             precioCosto:
                 valorDecimalONull(
                     precioCosto.value
@@ -547,16 +514,6 @@
             stockMinimo:
                 valorEnteroONull(
                     stockMinimo.value
-                ),
-
-            cantidadMinimaMayorista:
-                valorEnteroONull(
-                    cantidadMinimaMayorista.value
-                ),
-
-            porcentajeDescuentoMayorista:
-                valorDecimalONull(
-                    porcentajeMayorista.value
                 ),
 
             enOferta:
@@ -696,87 +653,6 @@
                 "El stock mínimo"
             )
         ) {
-
-            valido = false;
-        }
-
-
-        const tieneCantidadMayorista =
-            cantidadMinimaMayorista.value !== "";
-
-        const tienePorcentajeMayorista =
-            porcentajeMayorista.value !== "";
-
-
-        if (
-            tieneCantidadMayorista
-            !==
-            tienePorcentajeMayorista
-        ) {
-
-            if (!tieneCantidadMayorista) {
-
-                marcarError(
-                    cantidadMinimaMayorista,
-                    "errorCantidadMayorista",
-                    "Debés indicar la cantidad mínima."
-                );
-            }
-
-
-            if (!tienePorcentajeMayorista) {
-
-                marcarError(
-                    porcentajeMayorista,
-                    "errorPorcentajeMayorista",
-                    "Debés indicar el porcentaje."
-                );
-            }
-
-
-            valido = false;
-        }
-
-
-        if (
-            tieneCantidadMayorista
-            &&
-            (
-                !Number.isInteger(
-                    Number(
-                        cantidadMinimaMayorista.value
-                    )
-                )
-                ||
-                Number(
-                    cantidadMinimaMayorista.value
-                ) <= 0
-            )
-        ) {
-
-            marcarError(
-                cantidadMinimaMayorista,
-                "errorCantidadMayorista",
-                "La cantidad mínima debe ser un entero mayor a cero."
-            );
-
-            valido = false;
-        }
-
-
-        if (
-            tienePorcentajeMayorista
-            &&
-            !porcentajeValido(
-                porcentajeMayorista.value
-            )
-        ) {
-
-            marcarError(
-                porcentajeMayorista,
-                "errorPorcentajeMayorista",
-                "El porcentaje debe ser mayor a 0 y menor o igual a 100."
-            );
 
             valido = false;
         }
@@ -997,7 +873,6 @@
 
         marca.value = "";
 
-        grupoCatalogo.value = "";
 
         estado.value = "ACTIVO";
 

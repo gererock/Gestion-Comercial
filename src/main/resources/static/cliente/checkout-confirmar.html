@@ -23,6 +23,7 @@
           <p class="muted">Verificá los productos y la entrega antes de confirmar la compra.</p>
         </div>
         <a id="volver" href="/cliente/checkout-entrega.html" class="back-link">← Modificar entrega</a>
+        <a href="/cliente/checkout-medio-pago.html" class="back-link">Cambiar medio de pago</a>
       </div>
 
       <div id="mensaje" class="message hidden" role="alert" aria-live="polite"></div>
@@ -43,7 +44,6 @@
               <div><dt>Medio de pago</dt><dd id="medioPago">—</dd></div>
             </dl>
             <div class="edit-links">
-              <a href="/cliente/checkout-medio-pago.html">Cambiar medio de pago</a>
               <a href="/cliente/checkout-entrega.html">Cambiar entrega</a>
             </div>
           </section>
@@ -59,7 +59,7 @@
           <h2>Resumen</h2>
           <div class="summary-row"><span>Unidades</span><strong id="cantidadProductos">0</strong></div>
           <div class="summary-row"><span>Subtotal estimado del carrito</span><strong id="subtotalEstimado">$0</strong></div>
-          <p class="hint">El total definitivo, incluidos los descuentos del cliente, se calcula en el servidor al confirmar. Si no alcanza el mínimo de envío, se te informará antes de crear el pedido.</p>
+          <p class="hint">El servidor verifica los precios, las ofertas y el stock al confirmar. Si no alcanza el mínimo de envío, se te informará antes de crear el pedido.</p>
           <button type="button" id="confirmarPedido" class="primary-button" disabled>Confirmar pedido</button>
           <p class="safe-note">No se crea ningún pedido hasta que presiones Confirmar pedido.</p>
         </aside>
@@ -73,7 +73,7 @@
       <div class="order-number">N.º de pedido: <strong id="numeroConfirmado">—</strong></div>
       <p>Estado de pago: <strong id="pagoConfirmado">Pendiente</strong></p>
       <p>Total confirmado: <strong id="totalConfirmado">—</strong></p>
-      <a class="primary-button link-button" href="/cliente/index.html">Volver al área cliente</a>
+      <a class="primary-button link-button" href="/cliente/mis-pedidos.html">Ir a Mis pedidos</a>
       <a class="secondary-link" href="/catalogo/index.html">Seguir comprando</a>
     </section>
   </main>

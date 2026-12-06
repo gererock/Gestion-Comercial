@@ -25,9 +25,9 @@
 
   "mapaUrl": "https://www.google.com/maps?q=Bv.%20V%C3%A9lez%20Sarsfield%201475%2C%20Villa%20Mar%C3%ADa%2C%20C%C3%B3rdoba%2C%20Argentina&output=embed",
 
-  "logo": "/img/comercio/logo.png",
+  "logo": null,
   "portada": "/img/comercio/portada.jpg",
-  "imagenNosotros": "/img/comercio/nosotros.jpg",
+  "imagenNosotros": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
   "imagenesHistoria": [
   {
     "imagen": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
@@ -45,15 +45,15 @@
 
   "imagenesSecundarias": [
     {
-      "imagen": "/img/comercio/galeria/comercio-1.jpg",
+      "imagen": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
       "descripcion": "Nuestro comercio"
     },
     {
-      "imagen": "/img/comercio/galeria/comercio-2.jpg",
+      "imagen": "/img/comercio/historia/foto_2_nuestra_historia.jpg",
       "descripcion": "Nuestros productos"
     },
     {
-      "imagen": "/img/comercio/galeria/comercio-3.jpg",
+      "imagen": "/img/comercio/historia/foto_3_nuestra_historia.jpg",
       "descripcion": "Atención a nuestros clientes"
     }
   ],
@@ -62,17 +62,17 @@
     {
       "nombre": "Integrante 1",
       "rol": "Propietario",
-      "imagen": "/img/comercio/equipo/integrante-1.jpg"
+      "imagen": null
     },
     {
       "nombre": "Integrante 2",
       "rol": "Atención al cliente",
-      "imagen": "/img/comercio/equipo/integrante-2.jpg"
+      "imagen": null
     },
     {
       "nombre": "Integrante 3",
       "rol": "Ventas",
-      "imagen": "/img/comercio/equipo/integrante-3.jpg"
+      "imagen": null
     }
   ],
 

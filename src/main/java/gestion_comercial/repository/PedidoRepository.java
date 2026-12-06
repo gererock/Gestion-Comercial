@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -69,7 +70,7 @@ public interface PedidoRepository
         @EntityGraph(attributePaths = {
                         "medioPago"
         })
-        List<Pedido> findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDesc(
+        List<Pedido> findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDescIdPedidoDesc(
                         Integer idCliente,
                         TipoVenta tipoVenta);
 
@@ -101,8 +102,32 @@ public interface PedidoRepository
         })
         List<Pedido> findAllByOrderByFechaCreacionDescIdPedidoDesc();
 
+        @EntityGraph(attributePaths = {"cliente", "medioPago"})
         Optional<Pedido> findByIdPedido(
                         Integer idPedido);
+
+        interface GrupoVentas {
+                TipoVenta getTipoVenta();
+                EstadoPago getEstadoPago();
+                EstadoPedido getEstadoPedido();
+                long getCantidad();
+                BigDecimal getMonto();
+        }
+
+        @Query("""
+                SELECT p.tipoVenta AS tipoVenta, p.estadoPago AS estadoPago, p.estadoPedido AS estadoPedido,
+                       COUNT(p) AS cantidad, SUM(p.total) AS monto
+                FROM Pedido p
+                WHERE p.fechaCreacion >= :desde AND p.fechaCreacion < :hasta
+                      AND p.estadoPedido NOT IN :estadosExcluidos
+                GROUP BY p.tipoVenta, p.estadoPago, p.estadoPedido
+                """)
+        List<GrupoVentas> agruparVentasValidas(LocalDateTime desde, LocalDateTime hasta,
+                                              Collection<EstadoPedido> estadosExcluidos);
+
+        long countByTipoVentaAndEstadoPedido(TipoVenta tipoVenta, EstadoPedido estadoPedido);
+
+        long countByTipoVentaAndEstadoPedidoIn(TipoVenta tipoVenta, Collection<EstadoPedido> estados);
 
         @Query("""
                         SELECT p

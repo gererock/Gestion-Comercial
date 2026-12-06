@@ -42,4 +42,10 @@ public class MedioPago {
             nullable = false
     )
     private Boolean activo = true;
+
+    public static boolean admiteCompraOnline(String nombre) {
+        return nombre != null && ("Efectivo".equalsIgnoreCase(nombre.strip())
+                || "Transferencia".equalsIgnoreCase(nombre.strip())
+                || "Transferencia bancaria".equalsIgnoreCase(nombre.strip()));
+    }
 }

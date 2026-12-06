@@ -319,37 +319,36 @@
        TEXTO
        ===================================================== */
 
-        function establecerTexto(
-            id,
-            valor
+    function establecerTexto(
+        id,
+        valor
+    ) {
+
+        const elemento =
+            document.getElementById(id);
+
+
+        if (!elemento) {
+            return;
+        }
+
+
+        if (
+            typeof valor !== 'string'
+            ||
+            valor.trim() === ''
         ) {
 
-            const elemento =
-                document.getElementById(id);
-
-
-            if (!elemento) {
-                return;
-            }
-
-
-            if (
-                typeof valor !== 'string'
-                ||
-                valor.trim() === ''
-            ) {
-
-                elemento.textContent =
-                    '';
-
-                return;
-            }
-
-
             elemento.textContent =
-                valor.trim();
+                '';
 
+            return;
         }
+
+
+        elemento.textContent =
+            valor.trim();
+
     }
 
 

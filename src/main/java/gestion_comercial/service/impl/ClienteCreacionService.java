@@ -74,62 +74,11 @@ public class ClienteCreacionService
         );
 
 
-        cliente.setCuit(
-                limpiarOpcional(
-                        request.cuit()
-                )
-        );
-
-
-        cliente.setCondicionIva(
-                limpiarOpcional(
-                        request.condicionIva()
-                )
-        );
-
-
-        cliente.setDireccionFacturacion(
-                limpiarOpcional(
-                        request.direccionFacturacion()
-                )
-        );
-
-
-        cliente.setLocalidadFacturacion(
-                limpiarOpcional(
-                        request.localidadFacturacion()
-                )
-        );
-
-
-        cliente.setProvinciaFacturacion(
-                limpiarOpcional(
-                        request.provinciaFacturacion()
-                )
-        );
-
-
-        cliente.setDescuentoPorcentaje(
-                request.descuentoPorcentaje()
-        );
-
-
-        cliente.setNotaInterna(
-                limpiarOpcional(
-                        request.notaInterna()
-                )
-        );
-
-
-      
-
         cliente.setEstado(
                 request.estado() == null
                         ? true
                         : request.estado()
         );
-
-
 
 
         Cliente guardado =

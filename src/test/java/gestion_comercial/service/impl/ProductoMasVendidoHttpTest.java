@@ -47,7 +47,7 @@ class ProductoMasVendidoHttpTest {
     private static final String URL = "/api/admin/productos-mas-vendidos";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final String prefijo = "US50-" + UUID.randomUUID().toString().substring(0, 8);
-    private final LocalDate hoy = LocalDate.now(ZoneId.of("America/Argentina/Cordoba"));
+    private final LocalDate hoy = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
     private int secuencia;
     private Usuario admin;
 
@@ -215,7 +215,9 @@ class ProductoMasVendidoHttpTest {
         c.setNombre(prefijo);
         c.setUsuario(comprador);
         clientes.saveAndFlush(c);
-        var medio = medios.saveAndFlush(new MedioPago(null, prefijo, true));
+        var medio = medios.findByActivoOrderByNombreAsc(true).stream()
+                .filter(m -> "Efectivo".equals(m.getNombre()))
+                .findFirst().orElseThrow();
         var clave = UUID.randomUUID();
         var body = """
                 {"claveConfirmacion":"%s","productos":[{"idProducto":%d,"cantidad":7}],
@@ -252,7 +254,7 @@ class ProductoMasVendidoHttpTest {
     }
 
     @Test
-    void regresionComparacionYTicketContraSql() throws Exception {
+    void regresionComparacionYReporteGeneralContraSql() throws Exception {
         var inicio = LocalDate.of(2001, 11, 19);
         var fin = inicio.plusDays(2);
         pedido(inicio.atStartOfDay(), CONFIRMADO, PENDIENTE, ONLINE);
@@ -263,26 +265,26 @@ class ProductoMasVendidoHttpTest {
         String fechas = "?periodo=RANGO&desde=" + inicio + "&hasta=" + fin.minusDays(1);
         var antes = huellaNegocio();
         var comparacion = consultarReporte("/api/admin/comparacion-ventas" + fechas);
-        var ticket = consultarReporte("/api/admin/ticket-promedio" + fechas);
+        var reporte = consultarReporte("/api/admin/reporte-general" + fechas);
+        var ventas = reporte.get("ventas");
         assertEquals(inicio.toString(), comparacion.get("fechaDesde").asText());
-        assertEquals(fin.minusDays(1).toString(), ticket.get("fechaHasta").asText());
+        assertEquals(fin.minusDays(1).toString(), reporte.get("fechaHasta").asText());
         var sqlVentas = sql.queryForMap("""
                 SELECT count(*) FILTER (WHERE tipo_venta='ONLINE') AS n_online,
                        sum(total) FILTER (WHERE tipo_venta='ONLINE') AS m_online,
                        count(*) FILTER (WHERE tipo_venta='LOCAL') AS n_local,
                        sum(total) FILTER (WHERE tipo_venta='LOCAL') AS m_local,
-                       count(*) AS cantidad, sum(total) AS total, avg(total) AS promedio
+                       count(*) AS cantidad, sum(total) AS total
                   FROM pedidos
                  WHERE fecha_creacion >= ? AND fecha_creacion < ?
                    AND estado_pedido NOT IN ('CANCELADO','PENDIENTE_APROBACION')
                 """, inicio.atStartOfDay(), fin.atStartOfDay());
         assertEquals(((Number) sqlVentas.get("n_online")).longValue(), comparacion.get("cantidadVentasOnline").longValue());
         assertEquals(((Number) sqlVentas.get("n_local")).longValue(), comparacion.get("cantidadVentasLocales").longValue());
-        assertEquals(((Number) sqlVentas.get("cantidad")).longValue(), ticket.get("cantidadVentas").longValue());
+        assertEquals(((Number) sqlVentas.get("cantidad")).longValue(), ventas.get("cantidadVentasRealizadas").longValue());
         assertDinero(sqlVentas, "m_online", comparacion, "montoTotalOnline");
         assertDinero(sqlVentas, "m_local", comparacion, "montoTotalLocal");
-        assertDinero(sqlVentas, "total", ticket, "totalVendido");
-        assertDinero(sqlVentas, "promedio", ticket, "ticketPromedio");
+        assertDinero(sqlVentas, "total", ventas, "montoTotalVendido");
         assertEquals(antes, huellaNegocio());
     }
 

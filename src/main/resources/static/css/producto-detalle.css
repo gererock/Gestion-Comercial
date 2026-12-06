@@ -390,231 +390,6 @@
 
 
 /* =========================================================
-   OPCIONES AGRUPADAS - US05
-========================================================= */
-
-.product-options {
-
-    margin-bottom: 28px;
-
-    padding:
-        22px 0;
-
-    border-top:
-        1px solid var(--color-border);
-
-    border-bottom:
-        1px solid var(--color-border);
-}
-
-
-.product-options__heading {
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 3px;
-
-    margin-bottom: 15px;
-}
-
-
-.product-options__heading span {
-
-    color:
-        var(--color-text-soft);
-
-    font-size: 11px;
-
-    font-weight: 700;
-
-    letter-spacing:
-        0.07em;
-
-    text-transform: uppercase;
-}
-
-
-.product-options__heading strong {
-
-    font-size: 16px;
-}
-
-
-.product-options__list {
-
-    display: grid;
-
-    grid-template-columns:
-        repeat(2,
-            minmax(0,
-                1fr));
-
-    gap: 10px;
-}
-
-
-.product-option {
-
-    min-width: 0;
-
-    display: grid;
-
-    grid-template-columns:
-        54px minmax(0, 1fr);
-
-    align-items: center;
-
-    gap: 11px;
-
-    padding: 9px;
-
-    border:
-        1px solid #dcdcdc;
-
-    background: #ffffff;
-
-    text-align: left;
-
-    cursor: pointer;
-
-    transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
-}
-
-
-.product-option:hover {
-
-    border-color:
-        #b8b8b8;
-
-    transform:
-        translateY(-1px);
-}
-
-
-.product-option.is-active {
-
-    border-color:
-        var(--color-primary);
-
-    box-shadow:
-        0 0 0 2px rgba(37,
-            99,
-            235,
-            0.10);
-}
-
-
-.product-option__image {
-
-    position: relative;
-
-    overflow: hidden;
-
-    width: 54px;
-    height: 54px;
-
-    display: grid;
-
-    place-items: center;
-
-    background:
-        #f3f3f3;
-
-    color:
-        #9a9a9a;
-
-    font-size: 11px;
-
-    font-weight: 800;
-}
-
-
-.product-option__image img {
-
-    position: absolute;
-
-    inset: 0;
-
-    width: 100%;
-    height: 100%;
-
-    object-fit: cover;
-}
-
-
-.product-option__content {
-
-    min-width: 0;
-}
-
-
-.product-option__name {
-
-    display: block;
-
-    overflow: hidden;
-
-    margin-bottom: 3px;
-
-    font-size: 13px;
-
-    font-weight: 700;
-
-    line-height: 1.3;
-
-    text-overflow: ellipsis;
-}
-
-
-.product-option__price {
-
-    display: block;
-
-    margin-bottom: 3px;
-
-    font-size: 12px;
-
-    color:
-        var(--color-text-soft);
-}
-
-
-.product-option__stock {
-
-    display: block;
-
-    color: #38734a;
-
-    font-size: 11px;
-
-    font-weight: 650;
-}
-
-
-.product-option__stock--out {
-
-    color: #a33a3a;
-}
-
-
-.product-option--out {
-
-    background: #fafafa;
-}
-
-
-.product-option--out .product-option__image {
-
-    opacity: 0.75;
-}
-
-
-/* =========================================================
    DESCRIPCIÓN
 ========================================================= */
 
@@ -628,12 +403,6 @@
 
     border-bottom:
         1px solid var(--color-border);
-}
-
-
-.product-options+.product-info__description {
-
-    border-top: 0;
 }
 
 
@@ -653,70 +422,6 @@
     line-height: 1.8;
 
     white-space: pre-line;
-}
-
-
-/* =========================================================
-   MAYORISTA
-========================================================= */
-
-.product-info__wholesale {
-
-    margin-top: 24px;
-
-    padding: 18px;
-
-    background: #f7f8fb;
-
-    border-left:
-        3px solid var(--color-primary);
-}
-
-
-.product-info__wholesale strong {
-
-    display: block;
-
-    margin-bottom: 6px;
-}
-
-
-.product-info__wholesale p {
-
-    color:
-        var(--color-text-soft);
-}
-
-
-/* =========================================================
-   GRUPO
-========================================================= */
-
-.product-info__group {
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 4px;
-
-    margin-top: 20px;
-
-    padding-top: 20px;
-
-    border-top:
-        1px solid var(--color-border);
-}
-
-
-.product-info__group span {
-
-    color:
-        var(--color-text-soft);
-
-    font-size: 12px;
-
-    text-transform: uppercase;
 }
 
 
@@ -938,16 +643,6 @@
    RESPONSIVE
 ========================================================= */
 
-@media (max-width: 1050px) {
-
-    .product-options__list {
-
-        grid-template-columns: 1fr;
-    }
-
-}
-
-
 @media (max-width: 850px) {
 
     .product-detail__grid {
@@ -963,14 +658,6 @@
         position: static;
     }
 
-
-    .product-options__list {
-
-        grid-template-columns:
-            repeat(2,
-                minmax(0,
-                    1fr));
-    }
 
 }
 
@@ -1025,10 +712,5 @@
         font-size: 36px;
     }
 
-
-    .product-options__list {
-
-        grid-template-columns: 1fr;
-    }
 
 }

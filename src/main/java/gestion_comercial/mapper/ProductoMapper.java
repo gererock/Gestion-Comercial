@@ -52,16 +52,6 @@ public class ProductoMapper {
         );
 
 
-        producto.setCantidadMinimaMayorista(
-                request.cantidadMinimaMayorista()
-        );
-
-
-        producto.setPorcentajeDescuentoMayorista(
-                request.porcentajeDescuentoMayorista()
-        );
-
-
         producto.setEnOferta(
                 request.enOferta() != null
                         ? request.enOferta()
@@ -136,10 +126,6 @@ public class ProductoMapper {
                 producto.getStockActual(),
 
                 producto.getStockMinimo(),
-
-                producto.getCantidadMinimaMayorista(),
-
-                producto.getPorcentajeDescuentoMayorista(),
 
                 producto.getEnOferta(),
 

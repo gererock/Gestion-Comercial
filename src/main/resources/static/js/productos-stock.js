@@ -13,10 +13,6 @@
         "/api/marcas";
 
 
-    let productosActuales =
-        [];
-
-
     document.addEventListener(
         "DOMContentLoaded",
         iniciar
@@ -123,22 +119,6 @@
         );
 
 
-    const detalleProducto =
-        document.getElementById(
-            "detalleProducto"
-        );
-
-
-    const btnCerrarDetalle =
-        document.getElementById(
-            "btnCerrarDetalle"
-        );
-
-
-    // =====================================
-    // INICIO
-    // =====================================
-
     async function iniciar() {
 
         if (
@@ -159,12 +139,15 @@
 
         try {
 
-            await Promise.all(
-                [
-                    cargarCategorias(),
-                    cargarMarcas()
-                ]
-            );
+            const cargas = [cargarCategorias()];
+            if (esAdministrador()) {
+                document.getElementById("filtroMarca").classList.remove("oculto");
+                cargas.push(cargarMarcas());
+                stock.add(new Option("Sin stock", "SIN_STOCK"));
+                stock.add(new Option("Límite mínimo", "LIMITE_MINIMO"));
+                if (new URLSearchParams(location.search).get("stock") === "bajo") stock.value = "bajo";
+            }
+            await Promise.all(cargas);
 
 
             await consultarProductos();
@@ -184,6 +167,10 @@
         }
     }
 
+
+    function esAdministrador() {
+        return Auth.obtenerRol() === "ADMINISTRADOR";
+    }
 
     function configurarUsuario() {
 
@@ -241,10 +228,6 @@
         );
 
 
-        btnCerrarDetalle.addEventListener(
-            "click",
-            cerrarDetalle
-        );
     }
 
 
@@ -393,8 +376,6 @@
 
         ocultarMensaje();
 
-        cerrarDetalle();
-
 
         const error =
             validarFiltros();
@@ -435,7 +416,7 @@
         if (
             id !== ""
             &&
-            Number(id) <= 0
+            (Number(id) <= 0 || Number(id) > 2147483647)
         ) {
 
             return "El ID debe ser un número entero mayor a cero.";
@@ -473,47 +454,23 @@
 
 
     async function consultarProductos() {
-
-        const parametros =
-            construirParametros();
-
-
-        const url =
-            parametros.toString()
-                ? `${API_PRODUCTOS}?${parametros.toString()}`
-                : API_PRODUCTOS;
-
-
-        const response =
-            await Auth.fetchAutenticado(
-                url
-            );
-
-
-        if (!response) {
-            return;
+        const consulta = construirParametros().toString();
+        const url = consulta ? API_PRODUCTOS + "?" + consulta : API_PRODUCTOS;
+        try {
+            const response = await Auth.fetchAutenticado(url);
+            if (!response) return;
+            if (!response.ok) throw new Error(await obtenerMensajeError(response));
+            const productos = await response.json();
+            const estadoStock = stock.value;
+            renderizarProductos(esAdministrador() && ["SIN_STOCK", "LIMITE_MINIMO"].includes(estadoStock)
+                ? productos.filter(producto => producto.estadoStock === estadoStock)
+                : productos);
+        } catch (error) {
+            contenedorTabla.classList.add("oculto");
+            estadoVacio.classList.add("oculto");
+            mostrarMensaje(error.message || "No se pudo cargar la consulta de productos.");
         }
-
-
-        if (!response.ok) {
-
-            throw new Error(
-                await obtenerMensajeError(
-                    response
-                )
-            );
-        }
-
-
-        productosActuales =
-            await response.json();
-
-
-        renderizarProductos(
-            productosActuales
-        );
     }
-
 
     function construirParametros() {
 
@@ -559,7 +516,7 @@
 
 
         if (
-            marca.value !== ""
+            esAdministrador() && marca.value !== ""
         ) {
 
             parametros.set(
@@ -675,11 +632,14 @@
         );
 
 
-        agregarCelda(
-            fila,
-            "Producto",
-            producto.nombre
-        );
+        agregarCelda(fila, "Producto", producto.nombre);
+        if (esAdministrador()) {
+            const editar = document.createElement("a");
+            editar.href = "/editar-producto.html?id=" + producto.idProducto;
+            editar.textContent = "Editar";
+            editar.setAttribute("aria-label", "Editar " + producto.nombre);
+            fila.lastElementChild.append(" ", editar);
+        }
 
 
         agregarCelda(
@@ -698,18 +658,16 @@
         );
 
 
-        agregarCelda(
-            fila,
-            "Precio",
-            formatearPrecio(
-                producto.precioVenta
-            )
-        );
+        const precioLista = formatearPrecio(producto.precioVenta);
+        const porcentajeOferta = Number(producto.porcentajeDescuentoOferta);
+        agregarCelda(fila, "Precio de lista", porcentajeOferta > 0
+            ? precioLista + " · Oferta " + porcentajeOferta.toLocaleString("es-AR") + " %"
+            : precioLista);
 
 
         agregarCelda(
             fila,
-            "Stock",
+            "Stock libre",
             producto.stockActual
         );
 
@@ -742,53 +700,6 @@
             obtenerClaseStock(
                 producto.estadoStock
             )
-        );
-
-
-        const celdaAccion =
-            document.createElement(
-                "td"
-            );
-
-
-        celdaAccion.dataset.label =
-            "Acción";
-
-
-        const boton =
-            document.createElement(
-                "button"
-            );
-
-
-        boton.type =
-            "button";
-
-
-        boton.className =
-            "btn btn-light";
-
-
-        boton.textContent =
-            "Ver información";
-
-
-        boton.addEventListener(
-            "click",
-            () =>
-                mostrarDetalle(
-                    producto
-                )
-        );
-
-
-        celdaAccion.appendChild(
-            boton
-        );
-
-
-        fila.appendChild(
-            celdaAccion
         );
 
 
@@ -865,101 +776,6 @@
 
 
     // =====================================
-    // DETALLE
-    // =====================================
-
-    function mostrarDetalle(
-        producto
-    ) {
-
-        document.getElementById(
-            "detalleId"
-        ).textContent =
-            producto.idProducto;
-
-
-        document.getElementById(
-            "detalleNombre"
-        ).textContent =
-            producto.nombre;
-
-
-        document.getElementById(
-            "detalleCategoria"
-        ).textContent =
-            producto.categoria
-            || "Sin categoría";
-
-
-        document.getElementById(
-            "detalleMarca"
-        ).textContent =
-            producto.marca
-            || "Sin marca";
-
-
-        document.getElementById(
-            "detallePrecio"
-        ).textContent =
-            formatearPrecio(
-                producto.precioVenta
-            );
-
-
-        document.getElementById(
-            "detalleStockActual"
-        ).textContent =
-            producto.stockActual;
-
-
-        document.getElementById(
-            "detalleStockMinimo"
-        ).textContent =
-            producto.stockMinimo;
-
-
-        document.getElementById(
-            "detalleEstado"
-        ).textContent =
-            obtenerTextoEstado(
-                producto.estado
-            );
-
-
-        document.getElementById(
-            "detalleDisponibilidad"
-        ).textContent =
-            obtenerTextoStock(
-                producto.estadoStock
-            );
-
-
-        detalleProducto.classList.remove(
-            "oculto"
-        );
-
-
-        detalleProducto.scrollIntoView(
-            {
-                behavior:
-                    "smooth",
-
-                block:
-                    "start"
-            }
-        );
-    }
-
-
-    function cerrarDetalle() {
-
-        detalleProducto.classList.add(
-            "oculto"
-        );
-    }
-
-
-    // =====================================
     // LIMPIAR
     // =====================================
 
@@ -968,8 +784,6 @@
         formFiltros.reset();
 
         ocultarMensaje();
-
-        cerrarDetalle();
 
 
         await consultarProductos();
@@ -985,7 +799,7 @@
             ||
             categoria.value !== ""
             ||
-            marca.value !== ""
+            (esAdministrador() && marca.value !== "")
             ||
             estado.value !== ""
             ||

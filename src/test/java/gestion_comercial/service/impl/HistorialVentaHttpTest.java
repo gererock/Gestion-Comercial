@@ -114,33 +114,53 @@ class HistorialVentaHttpTest {
     void jwtInvalido401(String detalle)throws Exception{mvc.perform(get(detalle.isEmpty()?"/api/admin/ventas":path(0)).header("Authorization","Bearer invalido")).andExpect(status().isUnauthorized());}
     @Test void historialCompletoOrdenadoYUnaSolaConsultaJPA()throws Exception{
         var stats=emf.unwrap(SessionFactory.class).getStatistics();stats.clear();
-        mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].idPedido").value(ids.getLast()))
-            .andExpect(jsonPath("$[0].numeroPedido").value(marca+"-7"))
-            .andExpect(jsonPath("$[0].fecha").value("2090-01-07T10:00:00"))
-            .andExpect(jsonPath("$[0].cliente").value("Consumidor final"))
-            .andExpect(jsonPath("$[0].tipoVenta").value("LOCAL"))
-            .andExpect(jsonPath("$[0].estadoPedido").value("CANCELADO"))
-            .andExpect(jsonPath("$[0].estadoPago").value("PENDIENTE"))
-            .andExpect(jsonPath("$[0].medioPago").value(efectivo.getNombre()))
-            .andExpect(jsonPath("$[0].medioEntrega").value("RETIRO_LOCAL"))
-            .andExpect(jsonPath("$[0].total").value(220.00))
-            .andExpect(jsonPath("$[6].idPedido").value(ids.get(1)))
-            .andExpect(jsonPath("$[6].cliente").value("Empresa US44 SA"))
-            .andExpect(jsonPath("$[6].estadoPago").value("PAGADO"))
-            .andExpect(jsonPath("$[7].idPedido").value(ids.getFirst()))
-            .andExpect(jsonPath("$[7].cliente").value("Ana Perez"))
-            .andExpect(jsonPath("$[7].tipoVenta").value("ONLINE"))
-            .andExpect(jsonPath("$[7].medioEntrega").value("ENVIO"))
-            .andExpect(jsonPath("$[5].medioPago").value("Sin medio de pago"));
+        var resultado = mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk());
+        var filas = filasPropias(resultado);
+        assertEquals(ids.reversed(), new ArrayList<>(filas.keySet()));
+        String ultima = "$[" + filas.get(ids.getLast()) + "]";
+        String empresa = "$[" + filas.get(ids.get(1)) + "]";
+        String persona = "$[" + filas.get(ids.getFirst()) + "]";
+        String sinMedio = "$[" + filas.get(ids.get(2)) + "]";
+        resultado.andExpect(jsonPath(ultima + ".idPedido").value(ids.getLast()))
+            .andExpect(jsonPath(ultima + ".numeroPedido").value(marca+"-7"))
+            .andExpect(jsonPath(ultima + ".fecha").value("2090-01-07T10:00:00"))
+            .andExpect(jsonPath(ultima + ".cliente").value("Consumidor final"))
+            .andExpect(jsonPath(ultima + ".tipoVenta").value("LOCAL"))
+            .andExpect(jsonPath(ultima + ".estadoPedido").value("CANCELADO"))
+            .andExpect(jsonPath(ultima + ".estadoPago").value("PENDIENTE"))
+            .andExpect(jsonPath(ultima + ".medioPago").value(efectivo.getNombre()))
+            .andExpect(jsonPath(ultima + ".medioEntrega").value("RETIRO_LOCAL"))
+            .andExpect(jsonPath(ultima + ".total").value(220.00))
+            .andExpect(jsonPath(empresa + ".idPedido").value(ids.get(1)))
+            .andExpect(jsonPath(empresa + ".cliente").value("Empresa US44 SA"))
+            .andExpect(jsonPath(empresa + ".estadoPago").value("PAGADO"))
+            .andExpect(jsonPath(persona + ".idPedido").value(ids.getFirst()))
+            .andExpect(jsonPath(persona + ".cliente").value("Ana Perez"))
+            .andExpect(jsonPath(persona + ".tipoVenta").value("ONLINE"))
+            .andExpect(jsonPath(persona + ".medioEntrega").value("ENVIO"))
+            .andExpect(jsonPath(sinMedio + ".medioPago").value("Sin medio de pago"));
         // Otra consulta de autenticación carga usuario/rol; no deben crecer con las ventas.
         assertTrue(stats.getPrepareStatementCount()<=3,"Consultas SQL inesperadas: "+stats.getPrepareStatementCount());
     }
+    private Map<Integer,Integer> filasPropias(org.springframework.test.web.servlet.ResultActions resultado) throws Exception {
+        List<Integer> listado = com.jayway.jsonpath.JsonPath.read(
+                resultado.andReturn().getResponse().getContentAsString(), "$[*].idPedido");
+        Map<Integer,Integer> filas = new LinkedHashMap<>();
+        for (int i = 0; i < listado.size(); i++) {
+            Integer id = listado.get(i);
+            if (ids.contains(id)) {
+                assertNull(filas.put(id, i), "La misma venta apareció varias veces");
+            }
+        }
+        assertEquals(ids.size(), filas.size());
+        return filas;
+    }
+
     @ParameterizedTest @ValueSource(ints={0,1,2,3,4,5,6,7})
     void detalleCompletoParaTodosLosEstadosYTipos(int i)throws Exception{
-        String row="$["+(7-i)+"]";
-        mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk())
-            .andExpect(jsonPath(row+".idPedido").value(ids.get(i))).andExpect(jsonPath(row+".numeroPedido").value(marca+"-"+i))
+        var resultado = mvc.perform(get("/api/admin/ventas").header("Authorization",auth())).andExpect(status().isOk());
+        String row = "$[" + filasPropias(resultado).get(ids.get(i)) + "]";
+        resultado.andExpect(jsonPath(row+".idPedido").value(ids.get(i))).andExpect(jsonPath(row+".numeroPedido").value(marca+"-"+i))
             .andExpect(jsonPath(row+".fecha").value(LocalDateTime.of(2090,1,1,10,0).plusDays(Math.max(0,i-1)).toString()+":00"))
             .andExpect(jsonPath(row+".cliente").value(i==0?"Ana Perez":i==1?"Empresa US44 SA":"Consumidor final"))
             .andExpect(jsonPath(row+".tipoVenta").value(i==0?"ONLINE":"LOCAL"))
@@ -187,11 +207,19 @@ class HistorialVentaHttpTest {
         assertEquals(antes,snapshot("pedidos"));assertEquals(items,snapshot("detalle_pedido"));
     }
     @Test void cambioPrecioActualNoCambiaPrecioHistorico()throws Exception{
-        jdbc.update("update productos set precio_venta=999 where id_producto=?",producto.getIdProducto());
-        try{mvc.perform(get(path(0)).header("Authorization",auth())).andExpect(status().isOk())
+        try {
+            mvc.perform(put("/api/productos/{id}", producto.getIdProducto()).header("Authorization", auth())
+                    .contentType("application/json").content("""
+                    {"nombre":"Producto con precio actualizado","precioVenta":999,"enOferta":false,
+                     "estado":"ACTIVO","publicadoOnline":false}
+                    """)).andExpect(status().isOk()).andExpect(jsonPath("$.precioVenta").value(999));
+            mvc.perform(get(path(0)).header("Authorization",auth())).andExpect(status().isOk())
             .andExpect(jsonPath("$.productos[0].precioUnitario").value(100.00)).andExpect(jsonPath("$.productos[0].subtotal").value(190.00))
-            .andExpect(jsonPath("$.total").value(220.00));}
-        finally{jdbc.update("update productos set precio_venta=100 where id_producto=?",producto.getIdProducto());}
+            .andExpect(jsonPath("$.total").value(220.00));
+        } finally {
+            jdbc.update("update productos set nombre=?, precio_venta=100 where id_producto=?",
+                    producto.getNombre(), producto.getIdProducto());
+        }
     }
     @Test void servidorHttpRealLoginYAmbosEndpointsPorRol()throws Exception{
         try(var client=HttpClient.newHttpClient()){
@@ -202,6 +230,20 @@ class HistorialVentaHttpTest {
                 // El token retornado por login se usa en las solicitudes TCP siguientes.
                 var matcher=java.util.regex.Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"").matcher(response.body());assertTrue(matcher.find(),"Login sin token");
                 String bearer=matcher.group(1);
+
+                for(String ruta:List.of("/api/productos","/api/vendedor/pedidos/pendientes")){
+                    var consulta=HttpRequest.newBuilder(URI.create("http://localhost:"+port+ruta))
+                            .header("Authorization","Bearer "+bearer).GET().build();
+                    assertEquals(rol.equals("CLIENTE")?403:200,
+                            client.send(consulta,HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
+                for (String metodo : List.of("GET", "POST", "PUT", "PATCH")) {
+                    String sufijo = metodo.equals("PUT") ? "/1" : metodo.equals("PATCH") ? "/1/activar" : "";
+                    var retiro = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/grupos-catalogo" + sufijo))
+                            .header("Authorization", "Bearer " + bearer)
+                            .method(metodo, HttpRequest.BodyPublishers.noBody()).build();
+                    assertEquals(403, client.send(retiro, HttpResponse.BodyHandlers.discarding()).statusCode());
+                }
                 for(String path:List.of("/api/admin/ventas",path(0),path(2))){
                     var req=HttpRequest.newBuilder(URI.create("http://localhost:"+port+path)).header("Authorization","Bearer "+bearer).GET().build();
                     var r=client.send(req,HttpResponse.BodyHandlers.ofString());assertEquals(rol.equals("ADMINISTRADOR")?200:403,r.statusCode());

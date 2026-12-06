@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Configuración de envíos | Todo Descartable</title>
+    <link rel="stylesheet" href="/css/localidades-envio.css">
+    <script defer src="/js/auth.js"></script>
+    <script defer src="/js/configuracion-envios.js"></script>
+</head>
+<body>
+    <main class="contenedor">
+        <header class="titulo-pagina">
+            <h1>Configuración de envíos</h1>
+            <a class="boton boton-claro" href="/admin/index.html">← Volver al panel</a>
+        </header>
+        <p class="subtitulo">Los cambios se aplican a nuevas confirmaciones. El retiro en el local sigue disponible.</p>
+        <div class="configuracion-localidades">
+            <form id="monto" class="tarjeta">
+                <h2>Monto mínimo de compra</h2>
+                <fieldset disabled>
+                    <label for="montoMinimo">Importe mínimo para solicitar envío (ARS)</label>
+                    <input required id="montoMinimo" type="number" min="0" max="9999999999.99" step="0.01">
+                    <button class="boton boton-primario" type="submit">Guardar monto mínimo</button>
+                </fieldset>
+                <p role="status"></p>
+            </form>
+            <form id="localidades" class="tarjeta">
+                <h2>Localidades habilitadas</h2>
+                <fieldset disabled>
+                    <label class="opcion-localidad"><span>Villa María</span><input type="checkbox" id="villaMaria"></label>
+                    <label class="opcion-localidad"><span>Villa Nueva</span><input type="checkbox" id="villaNueva"></label>
+                    <button class="boton boton-primario" type="submit">Guardar localidades</button>
+                </fieldset>
+                <p role="status"></p>
+            </form>
+        </div>
+    </main>
+</body>
+</html>

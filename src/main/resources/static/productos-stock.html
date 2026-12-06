@@ -85,8 +85,7 @@
             </h2>
 
             <p class="subtitulo">
-                Consultá productos, disponibilidad
-                y niveles de stock.
+                El stock libre ya descuenta las unidades reservadas.
             </p>
 
         </div>
@@ -189,7 +188,7 @@
                 </div>
 
 
-                <div class="campo">
+                <div id="filtroMarca" class="campo oculto">
 
                     <label for="marca">
                         Marca
@@ -332,9 +331,9 @@
 
                     <th>Marca</th>
 
-                    <th>Precio</th>
+                    <th>Precio de lista</th>
 
-                    <th>Stock</th>
+                    <th>Stock libre</th>
 
                     <th>Mínimo</th>
 
@@ -342,7 +341,6 @@
 
                     <th>Disponibilidad</th>
 
-                    <th></th>
 
                 </tr>
 
@@ -358,110 +356,6 @@
 
     </section>
 
-
-    <!-- =========================
-         DETALLE SOLO LECTURA
-    ========================== -->
-
-    <section
-        id="detalleProducto"
-        class="card oculto"
-    >
-
-        <div class="card-header detalle-header">
-
-            <div>
-
-                <h3>
-                    Información del producto
-                </h3>
-
-                <p>
-                    Consulta de solo lectura.
-                </p>
-
-            </div>
-
-
-            <button
-                type="button"
-                id="btnCerrarDetalle"
-                class="btn btn-light"
-            >
-                Cerrar
-            </button>
-
-        </div>
-
-
-        <div class="detalle-grid">
-
-            <div>
-                <span>ID</span>
-                <strong id="detalleId">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Producto</span>
-                <strong id="detalleNombre">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Categoría</span>
-                <strong id="detalleCategoria">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Marca</span>
-                <strong id="detalleMarca">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Precio de venta</span>
-                <strong id="detallePrecio">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Stock actual</span>
-                <strong id="detalleStockActual">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Stock mínimo</span>
-                <strong id="detalleStockMinimo">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Estado</span>
-                <strong id="detalleEstado">
-                    -
-                </strong>
-            </div>
-
-            <div>
-                <span>Disponibilidad</span>
-                <strong id="detalleDisponibilidad">
-                    -
-                </strong>
-            </div>
-
-        </div>
-
-    </section>
 
 </main>
 

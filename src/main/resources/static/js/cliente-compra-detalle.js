@@ -5,7 +5,6 @@
 
     if (
         !Auth.requerirRol(
-            'VENDEDOR',
             'ADMINISTRADOR'
         )
     ) {

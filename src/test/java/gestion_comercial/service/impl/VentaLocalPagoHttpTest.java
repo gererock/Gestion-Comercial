@@ -169,12 +169,12 @@ class VentaLocalPagoHttpTest {
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings={"PAGADO","PENDIENTE"})
-    void clienteConPagoConservaDescuento(String estado) throws Exception {
+    void ventaNuevaConClienteLegadoYPagoNoAplicaDescuento(String estado) throws Exception {
         UUID clave=UUID.randomUUID();String contenido=body(clave,medioPago,estado,"Transferencia pendiente");
         contenido=contenido.replace("{\"claveOperacion", "{\"idCliente\":"+a.cliente().getIdCliente()+",\"claveOperacion");
         var r=vender(contenido);assertEquals(201,r.statusCode(),r.body());
-        assertEquals(new BigDecimal("20.00"),jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?",BigDecimal.class,clave));
-        assertEquals(new BigDecimal("180.00"),jdbc.queryForObject("select total from pedidos where clave_confirmacion=?",BigDecimal.class,clave));
+        assertEquals(new BigDecimal("0.00"),jdbc.queryForObject("select descuento_cliente from pedidos where clave_confirmacion=?",BigDecimal.class,clave));
+        assertEquals(new BigDecimal("200.00"),jdbc.queryForObject("select total from pedidos where clave_confirmacion=?",BigDecimal.class,clave));
     }
     @Test void sesionVencidaNoEscribe() throws Exception {
         String token=io.jsonwebtoken.Jwts.builder().subject("vendedor@gestion.local")

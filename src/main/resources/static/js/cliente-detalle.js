@@ -69,20 +69,11 @@
             return;
         }
         
-        const btnHistorialCompras =
-            document.getElementById(
-                'btnHistorialCompras'
-            );
-
-
-        btnHistorialCompras.href =
-            `/vendedor/cliente-historial.html?idCliente=${idCliente}`;
-
-
-        if (
-            Auth.obtenerRol() ===
-            'ADMINISTRADOR'
-        ) {
+        if (Auth.obtenerRol() === 'ADMINISTRADOR') {
+            const historial = document.getElementById('btnHistorialCompras');
+            historial.href = '/vendedor/cliente-historial.html?idCliente=' + idCliente;
+            historial.classList.remove('oculto');
+            document.querySelectorAll('[data-solo-admin]').forEach(elemento => elemento.classList.remove('oculto'));
 
             const btnEditarCliente =
                 document.getElementById(
@@ -263,90 +254,6 @@
             cliente.razonSocial
         );
 
-        ponerTexto(
-            'cuit',
-            cliente.cuit
-        );
-
-        ponerTexto(
-            'condicionIva',
-            cliente.condicionIva
-        );
-
-        ponerTexto(
-            'direccionFacturacion',
-            cliente.direccionFacturacion
-        );
-
-        ponerTexto(
-            'localidadFacturacion',
-            cliente.localidadFacturacion
-        );
-
-        ponerTexto(
-            'provinciaFacturacion',
-            cliente.provinciaFacturacion
-        );
-
-
-        document.getElementById(
-            'descuento'
-        ).textContent =
-            obtenerDescuento(
-                cliente.descuentoPorcentaje
-            );
-
-
-        if (
-            Auth.obtenerRol() === 'ADMINISTRADOR'
-        ) {
-
-            const btnNota =
-                document.getElementById(
-                    'btnGestionarNota'
-                );
-
-
-            btnNota.href =
-                `/admin/cliente-nota-interna.html?id=${cliente.idCliente}`;
-
-
-            btnNota.classList.remove(
-                'oculto'
-            );
-        }
-
-
-        if (
-            Auth.obtenerRol() === 'ADMINISTRADOR'
-            &&
-            cliente.estado === true
-        ) {
-
-            const btnDescuento =
-                document.getElementById(
-                    'btnGestionarDescuento'
-                );
-
-
-            btnDescuento.href =
-                `/admin/cliente-descuento.html?id=${cliente.idCliente}`;
-
-
-            btnDescuento.classList.remove(
-                'oculto'
-            );
-        }
-
-
-        document.getElementById(
-            'notaInterna'
-        ).textContent =
-            cliente.notaInterna
-            ||
-            'Sin nota interna';
-
-
         document.getElementById(
             'usuarioAsociado'
         ).textContent =
@@ -361,30 +268,6 @@
             cliente.emailUsuario
             ||
             'No informado';
-
-
-        if (
-            Auth.obtenerRol() === 'ADMINISTRADOR'
-            &&
-            cliente.estado === true
-            &&
-            !cliente.idUsuario
-        ) {
-
-            const btnAsociar =
-                document.getElementById(
-                    'btnAsociarUsuario'
-                );
-
-
-            btnAsociar.href =
-                `/admin/cliente-asociar-usuario.html?idCliente=${cliente.idCliente}`;
-
-
-            btnAsociar.classList.remove(
-                'oculto'
-            );
-        }
 
 
         document.getElementById(
@@ -450,30 +333,6 @@
         return nombre
             ||
             `Usuario #${cliente.idUsuario}`;
-    }
-
-
-    function obtenerDescuento(
-        valor
-    ) {
-
-        const numero =
-            Number(
-                valor
-            );
-
-
-        if (
-            !Number.isFinite(numero)
-            ||
-            numero <= 0
-        ) {
-
-            return 'Sin descuento';
-        }
-
-
-        return `${numero}%`;
     }
 
 

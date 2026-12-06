@@ -1,0 +1,38 @@
+.reporte-encabezado, #formReporte, .reporte-rango {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.reporte-encabezado {
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.reporte [hidden] {
+    display: none;
+}
+
+.reporte-indicadores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .75rem;
+}
+
+.reporte-indicadores > div {
+    padding: .8rem;
+    border: 1px solid #dce2e9;
+    border-radius: .5rem;
+    background: #f8fafc;
+    overflow-wrap: anywhere;
+}
+
+.reporte-indicadores dd {
+    margin: .3rem 0 0;
+    font-weight: 700;
+    font-size: 1.25rem;
+}
+
+.reporte-nota { margin-block: 1rem; }
+.reporte h4 { margin-bottom: .5rem; }

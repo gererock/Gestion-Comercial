@@ -62,6 +62,7 @@
             }
 
             mostrarPedido(await response.json());
+            return true;
         } catch (error) {
             mostrarError(error.message || 'No se pudo consultar el pedido.');
         } finally {
@@ -78,6 +79,7 @@
         texto('estadoPedido', formatearTexto(pedido.estadoPedido));
         texto('estadoPago', formatearTexto(pedido.estadoPago));
         texto('medioPago', pedido.medioPago || '-');
+        document.getElementById('gestionarPago').href = '/vendedor/estado-pago-pedido.html?idPedido=' + pedido.idPedido;
         texto('medioEntrega', formatearTexto(pedido.medioEntrega));
 
         mostrarCliente(pedido.cliente || {});
@@ -156,39 +158,7 @@
             return;
         }
 
-        bloquearAcciones(true);
-        ocultarMensaje();
-
-        try {
-            const response = await Auth.fetchAutenticado(
-                `${API}/${idPedidoActual}/${accion}`,
-                { method: 'PATCH' }
-            );
-
-            if (!response) {
-                return;
-            }
-            if (!response.ok) {
-                throw new Error(await obtenerMensajeError(response));
-            }
-
-            const resultado = await response.json();
-            pedidoActual.estadoPedido = resultado.estadoPedido;
-            pedidoActual.fechaActualizacion = resultado.fechaActualizacion;
-            texto('estadoPedido', formatearTexto(resultado.estadoPedido));
-            texto(
-                'fechaActualizacion',
-                `Actualizado: ${formatearFecha(resultado.fechaActualizacion)}`
-            );
-            configurarAcciones(pedidoActual);
-            mostrarExito(resultado.mensaje);
-        } catch (error) {
-            mostrarMensajeError(
-                error.message || `No se pudo ${verbo} el pedido.`
-            );
-        } finally {
-            bloquearAcciones(false);
-        }
+        await aplicarCambio(accion, undefined, 'No se pudo ' + verbo + ' el pedido.');
     }
 
     async function actualizarEstado() {
@@ -197,41 +167,29 @@
             mostrarMensajeError('No hay un nuevo estado permitido para este pedido.');
             return;
         }
+        await aplicarCambio('estado', { estadoPedido }, 'No se pudo actualizar el estado del pedido.');
+    }
 
+    async function aplicarCambio(accion, datos, errorGenerico) {
         bloquearAcciones(true);
         ocultarMensaje();
-
         try {
-            const response = await Auth.fetchAutenticado(
-                `${API}/${idPedidoActual}/estado`,
-                {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ estadoPedido })
-                }
-            );
-
-            if (!response) {
-                return;
+            const opciones = { method: 'PATCH' };
+            if (datos) {
+                opciones.headers = { 'Content-Type': 'application/json' };
+                opciones.body = JSON.stringify(datos);
             }
-            if (!response.ok) {
-                throw new Error(await obtenerMensajeError(response));
-            }
+            const response = await Auth.fetchAutenticado(API + '/' + idPedidoActual + '/' + accion, opciones);
+            if (!response) return;
+            if (!response.ok) throw new Error(await obtenerMensajeError(response));
 
             const resultado = await response.json();
             pedidoActual.estadoPedido = resultado.estadoPedido;
-            pedidoActual.fechaActualizacion = resultado.fechaActualizacion;
             texto('estadoPedido', formatearTexto(resultado.estadoPedido));
-            texto(
-                'fechaActualizacion',
-                `Actualizado: ${formatearFecha(resultado.fechaActualizacion)}`
-            );
             configurarAcciones(pedidoActual);
-            mostrarExito(resultado.mensaje);
+            if (await cargarPedido(idPedidoActual)) mostrarExito(resultado.mensaje);
         } catch (error) {
-            mostrarMensajeError(
-                error.message || 'No se pudo actualizar el estado del pedido.'
-            );
+            mostrarMensajeError(error.message || errorGenerico);
         } finally {
             bloquearAcciones(false);
         }
@@ -313,20 +271,25 @@
         agregarCelda(fila, 'Producto', producto.nombre || `Producto #${producto.idProducto}`);
         agregarCelda(fila, 'Cantidad', numero(producto.cantidad));
         agregarCelda(fila, 'Precio unitario', formatearDinero(producto.precioUnitario));
-        agregarCelda(fila, 'Descuento', formatearDinero(producto.descuentoAplicado));
+        agregarCelda(fila, 'Descuento', Number(producto.descuentoAplicado) > 0 ? formatearDinero(producto.descuentoAplicado) : '—');
         agregarCelda(fila, 'Subtotal', formatearDinero(producto.subtotal));
 
         const celdaStock = document.createElement('td');
-        celdaStock.dataset.label = 'Stock disponible';
+        celdaStock.dataset.label = 'Stock libre y reserva';
+        const faltaCobertura = pedidoActual.estadoPedido === 'PENDIENTE_APROBACION' && !producto.stockSuficiente;
 
         const stock = document.createElement('span');
-        stock.className = producto.stockSuficiente
-            ? 'stock'
-            : 'stock stock-insuficiente';
-        stock.textContent = numero(producto.stockDisponible);
+        stock.className = faltaCobertura ? 'stock stock-insuficiente' : 'stock';
+        stock.textContent = 'Libre: ' + numero(producto.stockDisponible);
         celdaStock.appendChild(stock);
 
-        if (!producto.stockSuficiente) {
+        if (producto.estadoReserva) {
+            const reserva = document.createElement('span');
+            reserva.textContent = 'Reserva ' + producto.estadoReserva.toLowerCase() + ': ' + numero(producto.cantidadReserva);
+            celdaStock.append(document.createElement('br'), reserva);
+        }
+
+        if (faltaCobertura) {
             const aviso = document.createElement('span');
             aviso.className = 'aviso-stock';
             aviso.textContent = 'Stock insuficiente para la cantidad solicitada';
@@ -346,15 +309,17 @@
 
     function mostrarImportes(pedido) {
         texto('subtotal', formatearDinero(pedido.subtotal));
-        texto('descuentoOferta', formatearDescuento(pedido.descuentoOferta));
-        texto('descuentoMayorista', formatearDescuento(pedido.descuentoMayorista));
-        texto('descuentoCliente', formatearDescuento(pedido.descuentoCliente));
+        mostrarDescuento('descuentoOferta', pedido.descuentoOferta);
+        mostrarDescuento('descuentoMayorista', pedido.descuentoMayorista);
+        mostrarDescuento('descuentoCliente', pedido.descuentoCliente);
         texto('total', formatearDinero(pedido.total));
     }
 
-    function formatearDescuento(valor) {
-        const importe = Number(valor || 0);
-        return importe > 0 ? `− ${formatearDinero(importe)}` : formatearDinero(0);
+    function mostrarDescuento(id, valor) {
+        const elemento = document.getElementById(id);
+        const hayDescuento = Number(valor) > 0;
+        elemento.parentElement.classList.toggle('oculto', !hayDescuento);
+        elemento.textContent = hayDescuento ? "− " + formatearDinero(valor) : "";
     }
 
     function texto(id, valor) {

@@ -62,7 +62,7 @@
             ) {
 
                 window.location.href =
-                    '/login/index.html';
+                    '/login/index.html?checkout=1';
 
 
                 return;

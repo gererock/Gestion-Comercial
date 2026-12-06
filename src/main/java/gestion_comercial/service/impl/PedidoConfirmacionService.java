@@ -97,9 +97,10 @@ public class PedidoConfirmacionService {
         }
 
         MedioPago medioPago = medioPagoRepository
-                .findByIdMedioPagoAndActivoTrue(request.idMedioPago())
+                .buscarActivoParaConfirmar(request.idMedioPago())
+                .filter(medio -> MedioPago.admiteCompraOnline(medio.getNombre()))
                 .orElseThrow(() -> new PedidoConfirmacionException(
-                        "El medio de pago no está disponible."
+                        "El medio de pago no está disponible. Volvé a elegir un medio de pago."
                 ));
 
         // Validamos y ordenamos los productos para bloquearlos siempre
@@ -138,7 +139,6 @@ public class PedidoConfirmacionService {
 
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal descuentoOferta = BigDecimal.ZERO;
-        BigDecimal descuentoMayorista = BigDecimal.ZERO;
 
         for (Map.Entry<Integer, Integer> entrada : cantidades.entrySet()) {
 
@@ -170,29 +170,17 @@ public class PedidoConfirmacionService {
 
             subtotal = subtotal.add(linea.bruto());
             descuentoOferta = descuentoOferta.add(linea.oferta());
-            descuentoMayorista = descuentoMayorista.add(linea.mayorista());
         }
 
         subtotal = dinero(subtotal);
         descuentoOferta = dinero(descuentoOferta);
-        descuentoMayorista = dinero(descuentoMayorista);
-
-        BigDecimal netoProductos = subtotal
-                .subtract(descuentoOferta)
-                .subtract(descuentoMayorista);
-
-        BigDecimal descuentoCliente = calcularDescuentoCliente(
-                netoProductos, cliente.getDescuentoPorcentaje());
-
-        BigDecimal total = dinero(netoProductos.subtract(descuentoCliente));
+        BigDecimal total = dinero(subtotal.subtract(descuentoOferta));
 
         validarImporte(subtotal);
         validarImporte(descuentoOferta);
-        validarImporte(descuentoMayorista);
-        validarImporte(descuentoCliente);
         validarImporte(total);
 
-        // El mínimo se aplica al total final, incluido el descuento cliente.
+        // El mínimo se aplica al total final con las ofertas por producto.
         DireccionEnvioCliente direccion =
                 validarEntrega(cliente, request, total);
 
@@ -217,8 +205,8 @@ public class PedidoConfirmacionService {
         pedido.setFechaActualizacion(ahora);
         pedido.setSubtotal(subtotal);
         pedido.setDescuentoOferta(descuentoOferta);
-        pedido.setDescuentoMayorista(descuentoMayorista);
-        pedido.setDescuentoCliente(descuentoCliente);
+        pedido.setDescuentoMayorista(BigDecimal.ZERO);
+        pedido.setDescuentoCliente(BigDecimal.ZERO);
         pedido.setTotal(total);
 
         String observaciones = request.observacionesCliente();
@@ -277,7 +265,7 @@ public class PedidoConfirmacionService {
             detalle.setPrecioUnitario(producto.getPrecioVenta());
             detalle.setCostoUnitario(producto.getPrecioCosto());
             detalle.setDescuentoAplicado(
-                    dinero(linea.oferta().add(linea.mayorista()))
+                    linea.oferta()
             );
             detalle.setSubtotal(linea.neto());
 

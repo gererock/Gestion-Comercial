@@ -22,6 +22,8 @@ public record ProductoConsultaResponse(
 
         BigDecimal precioVenta,
 
+        BigDecimal porcentajeDescuentoOferta,
+
         Integer stockActual,
 
         Integer stockMinimo,

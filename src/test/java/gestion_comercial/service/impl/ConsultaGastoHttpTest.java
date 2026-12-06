@@ -15,11 +15,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.util.stream.Stream;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -36,6 +42,8 @@ class ConsultaGastoHttpTest {
     @Autowired RolRepository roles;
     @Autowired JwtService jwt;
     @Autowired EntityManager em;
+    @Autowired JdbcTemplate sql;
+    @Value("${app.jwt.secret}") String secretoJwt;
     CategoriaGasto categoria, otra;
     MedioPago efectivo, transferencia;
     Usuario admin;
@@ -76,54 +84,96 @@ class ConsultaGastoHttpTest {
     void otrosRolesDevuelven403(String rol) throws Exception {
         mvc.perform(rango().header("Authorization","Bearer "+jwt.generateToken(usuario(rol)))).andExpect(status().isForbidden());
     }
-    @Test void administradorObtieneGastosRegistradosYTotalConLimitesInclusivos() throws Exception {
-        mvc.perform(autorizado(rango())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.desde").value(desde.toString())).andExpect(jsonPath("$.hasta").value(hasta.toString()))
-                .andExpect(jsonPath("$.cantidad").value(4)).andExpect(jsonPath("$.total").value(101.05))
-                .andExpect(jsonPath("$.gastos.length()").value(4))
-                .andExpect(jsonPath("$.gastos[3].fecha").value(desde.toString()))
-                .andExpect(jsonPath("$.gastos[3].categoria").value(categoria.getNombre()))
-                .andExpect(jsonPath("$.gastos[3].descripcion").value("Gasto US57"))
-                .andExpect(jsonPath("$.gastos[3].monto").value(10.10))
-                .andExpect(jsonPath("$.gastos[3].medioPago").value(efectivo.getNombre()))
-                .andExpect(jsonPath("$.gastos[3].usuario").value("Ana Perez"));
+    @Test void administradorNoPuedeConsultarImportesNiDatosHistoricos() throws Exception {
+        mvc.perform(autorizado(rango())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.gastos").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.total").doesNotHaveJsonPath());
     }
-    @ParameterizedTest @CsvSource({"true,false,2,30.35", "false,true,2,40.40", "true,true,1,10.10"})
-    void filtrosIndividualesYCombinados(boolean porCategoria,boolean porMedio,int cantidad,double total) throws Exception {
+    @ParameterizedTest @CsvSource({"true,false", "false,true", "true,true"})
+    void filtrosIndividualesYCombinadosNoHabilitanLaConsulta(boolean porCategoria,boolean porMedio) throws Exception {
         var req=rango();
         if(porCategoria) req.param("idCategoriaGasto",categoria.getIdCategoriaGasto().toString());
         if(porMedio) req.param("idMedioPago",efectivo.getIdMedioPago().toString());
-        mvc.perform(autorizado(req)).andExpect(status().isOk()).andExpect(jsonPath("$.cantidad").value(cantidad))
-                .andExpect(jsonPath("$.gastos.length()").value(cantidad)).andExpect(jsonPath("$.total").value(total));
+        mvc.perform(autorizado(req)).andExpect(status().isForbidden());
     }
-    @Test void sinResultados() throws Exception {
+    @Test void rangoSinResultadosTambienSeRechaza() throws Exception {
         mvc.perform(autorizado(get("/api/admin/gastos").param("desde","2091-01-01").param("hasta","2091-01-02")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.gastos").isEmpty())
-                .andExpect(jsonPath("$.cantidad").value(0)).andExpect(jsonPath("$.total").value(0));
+                .andExpect(status().isForbidden());
     }
     @ParameterizedTest @EnumSource(value=PeriodoConsultaGasto.class,names={"DIA","SEMANA","MES"})
-    void periodosDelCalendarioIncluyenGastoDeHoy(PeriodoConsultaGasto periodo) throws Exception {
-        var hoy=LocalDate.now(ZoneId.of("America/Argentina/Cordoba"));
-        guardar(hoy,categoria,efectivo,"12.34");
-        LocalDate inicio=switch(periodo) {case DIA -> hoy;case SEMANA -> hoy.minusDays(hoy.getDayOfWeek().getValue()-1);default -> hoy.withDayOfMonth(1);};
-        LocalDate fin=switch(periodo) {case DIA -> hoy;case SEMANA -> inicio.plusDays(6);default -> hoy.withDayOfMonth(hoy.lengthOfMonth());};
-        mvc.perform(autorizado(get("/api/admin/gastos").param("periodo",periodo.name()).param("idCategoriaGasto",categoria.getIdCategoriaGasto().toString())))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.desde").value(inicio.toString()))
-                .andExpect(jsonPath("$.hasta").value(fin.toString())).andExpect(jsonPath("$.cantidad").value(1))
-                .andExpect(jsonPath("$.total").value(12.34));
+    void periodosDelCalendarioNoHabilitanLaConsulta(PeriodoConsultaGasto periodo) throws Exception {
+        mvc.perform(autorizado(get("/api/admin/gastos").param("periodo",periodo.name())
+                .param("idCategoriaGasto",categoria.getIdCategoriaGasto().toString())))
+                .andExpect(status().isForbidden());
     }
     @ParameterizedTest @CsvSource({"periodo,ANUAL", "desde,fecha", "hasta,2026-02-30", "idCategoriaGasto,abc", "idMedioPago,abc", "idCategoriaGasto,0", "idMedioPago,-1"})
-    void parametrosInvalidos(String parametro,String valor) throws Exception {
-        mvc.perform(autorizado(get("/api/admin/gastos").param(parametro,valor))).andExpect(status().isBadRequest());
+    void seguridadPrecedeALaValidacionDeParametros(String parametro,String valor) throws Exception {
+        mvc.perform(autorizado(get("/api/admin/gastos").param(parametro,valor))).andExpect(status().isForbidden());
     }
     @ParameterizedTest @ValueSource(strings={"idCategoriaGasto","idMedioPago"})
     void filtrosInexistentes(String parametro) throws Exception {
-        mvc.perform(autorizado(rango().param(parametro,"2147483647"))).andExpect(status().isNotFound());
+        mvc.perform(autorizado(rango().param(parametro,"2147483647"))).andExpect(status().isForbidden());
     }
     @Test void rangoInvertido() throws Exception {
         mvc.perform(autorizado(get("/api/admin/gastos").param("desde",hasta.toString()).param("hasta",desde.toString())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isForbidden());
     }
+    static Stream<Arguments> operacionesRetiradas() {
+        return Stream.of("ADMINISTRADOR", "VENDEDOR", "CLIENTE", "ANONIMO", "VENCIDO")
+                .flatMap(rol -> Stream.of(
+                        "GET /api/admin/gastos", "POST /api/admin/gastos",
+                        "GET /api/admin/gastos/1", "GET /api/admin/categorias-gasto",
+                        "GET /api/admin/categorias-gasto/{id}", "POST /api/admin/categorias-gasto",
+                        "PUT /api/admin/categorias-gasto/{id}",
+                        "PATCH /api/admin/categorias-gasto/{id}/activar",
+                        "PATCH /api/admin/categorias-gasto/{id}/desactivar")
+                        .map(operacion -> Arguments.of(rol, operacion)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("operacionesRetiradas")
+    void bloqueaCadaOperacionYPreservaLosRegistros(String rol, String operacion) throws Exception {
+        otra.setActiva(false);
+        categorias.saveAndFlush(otra);
+        var antes = huellaHistorica();
+        String[] partes = operacion.split(" ", 2);
+        String ruta = partes[1].replace("{id}", (partes[1].endsWith("/activar")
+                ? otra.getIdCategoriaGasto() : categoria.getIdCategoriaGasto()).toString());
+        var solicitud = request(HttpMethod.valueOf(partes[0]), ruta);
+        if (!partes[0].equals("GET")) {
+            String cuerpo = ruta.equals("/api/admin/gastos") ? """
+                    {"idCategoriaGasto":%d,"idMedioPago":%d,"descripcion":"Registro bloqueado",
+                     "monto":17.25,"fecha":"2020-01-01","claveOperacion":"%s"}
+                    """.formatted(categoria.getIdCategoriaGasto(), efectivo.getIdMedioPago(), UUID.randomUUID())
+                    : "{\"nombre\":\"Categoría bloqueada\",\"descripcion\":\"Prueba de exclusión\"}";
+            solicitud.contentType("application/json").content(cuerpo);
+        }
+        if (rol.equals("VENCIDO")) {
+            var vencido = new JwtService();
+            ReflectionTestUtils.setField(vencido, "jwtSecret", secretoJwt);
+            ReflectionTestUtils.setField(vencido, "jwtExpiration", -60_000L);
+            solicitud.header("Authorization", "Bearer " + vencido.generateToken(admin));
+        } else if (!rol.equals("ANONIMO")) {
+            solicitud.header("Authorization", "Bearer " + jwt.generateToken(rol.equals("ADMINISTRADOR") ? admin : usuario(rol)));
+        }
+        mvc.perform(solicitud).andExpect(status().is(rol.equals("ANONIMO") || rol.equals("VENCIDO") ? 401 : 403));
+        assertEquals(antes, huellaHistorica());
+    }
+
+    private List<Object> huellaHistorica() {
+        return List.of(
+                sql.queryForObject("select count(*) from gastos", Long.class),
+                sql.queryForObject("select count(*) from categorias_gasto", Long.class),
+                sql.queryForList("select row_to_json(g)::text from gastos g where id_usuario=? order by id_gasto",
+                        String.class, admin.getIdUsuario()),
+                sql.queryForList("select row_to_json(c)::text from categorias_gasto c where id_categoria_gasto in (?,?) order by id_categoria_gasto",
+                        String.class, categoria.getIdCategoriaGasto(), otra.getIdCategoriaGasto()),
+                sql.queryForList("select row_to_json(m)::text from medios_pago m where id_medio_pago in (?,?) order by id_medio_pago",
+                        String.class, efectivo.getIdMedioPago(), transferencia.getIdMedioPago()),
+                sql.queryForObject("select row_to_json(u)::text from usuarios u where id_usuario=?",
+                        String.class, admin.getIdUsuario()));
+    }
+
     @Test void consultaPersonalizadaOrdenaYConservaMedioPagoNulo() {
         var r=gastos.buscarPorFiltros(desde,hasta,null,null);
         assertEquals(4,r.size());assertNull(r.getFirst().getMedioPago());

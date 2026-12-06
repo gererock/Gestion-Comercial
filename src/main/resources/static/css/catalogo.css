@@ -375,7 +375,6 @@
     grid-template-columns:
         minmax(260px, 2fr)
         minmax(170px, 1fr)
-        minmax(170px, 1fr)
         auto;
 
     align-items:
@@ -915,16 +914,6 @@
 
     background:
         #1f1f1f;
-
-    color:
-        #ffffff;
-}
-
-
-.product-card__badge--group {
-
-    background:
-        var(--color-primary);
 
     color:
         #ffffff;

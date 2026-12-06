@@ -50,12 +50,12 @@ public class MedioPagoExceptionHandler {
 
 
     @ExceptionHandler(
-            MedioPagoDuplicadoException.class
+            {MedioPagoDuplicadoException.class, MedioPagoConflictoException.class}
     )
     public ResponseEntity<ApiErrorResponse>
-    handleMedioPagoDuplicado(
+    handleMedioPagoConflicto(
 
-            MedioPagoDuplicadoException exception,
+            RuntimeException exception,
 
             HttpServletRequest request
     ) {

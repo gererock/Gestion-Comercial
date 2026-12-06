@@ -13,10 +13,13 @@ import gestion_comercial.exception.UsuarioNoHabilitadoException;
 import gestion_comercial.repository.ClienteRepository;
 import gestion_comercial.repository.RolRepository;
 import gestion_comercial.repository.UsuarioRepository;
+import gestion_comercial.security.CuentasIniciales;
 import gestion_comercial.security.JwtService;
 import jakarta.transaction.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -56,6 +59,9 @@ public class AuthService {
         public LoginResponse login(LoginRequest request) {
 
                 String email = request.email().trim();
+                if (CuentasIniciales.accesoHistorico(email, request.password())) {
+                        throw new BadCredentialsException("Correo o contraseña incorrectos");
+                }
 
                 try {
 
@@ -117,16 +123,18 @@ public class AuthService {
         public RegistroResponse registra(RegistroRequest request) {
                 String nombre = request.nombre().trim();
                 String apellido = request.apellido().trim();
-                String email = request.email().trim();
+                String email = request.email().trim().toLowerCase(Locale.ROOT);
 
                 if (usuarioRepository.existsByEmailIgnoreCase(email)) {
                         throw new EmailYaRegistradoException("Ya existe un usuario registrado con este correo");
                 }
 
-                if (!request.password()
-                        .equals(request.confirmacionPassword())) {
-                                throw new IllegalArgumentException("la contraseña no coincide");
-                        }
+                if (!request.password().equals(request.confirmacionPassword())) {
+                        throw new IllegalArgumentException("Las contraseñas no coinciden.");
+                }
+                if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+                        throw new IllegalArgumentException("La contraseña no puede superar los 72 bytes.");
+                }
 
                 Rol rolCliente = rolRepository
                         .findByNombre("CLIENTE")
@@ -163,7 +171,7 @@ public class AuthService {
                         usuarioGuardado.getApellido(),
                         usuarioGuardado.getEmail(),
                         usuarioGuardado.getRol().getNombre(),
-                        "Se a registrado correctamente"
+                        "Cuenta registrada correctamente"
                 );
         } 
 }

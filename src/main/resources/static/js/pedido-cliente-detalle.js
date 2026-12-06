@@ -8,15 +8,10 @@
     const mensaje = document.getElementById('mensaje');
     const detalle = document.getElementById('detalle');
     const parametros = new URLSearchParams(window.location.search);
-    const vieneDelHistorial = parametros.get('origen') === 'historial';
-    const API = vieneDelHistorial
-        ? '/api/cliente/historial-compras'
-        : '/api/cliente/pedidos';
 
     iniciar();
 
     function iniciar() {
-        configurarOrigen();
         const usuario = Auth.obtenerUsuario();
         if (usuario?.nombre) {
             document.getElementById('nombreUsuario').textContent = usuario.nombre;
@@ -34,27 +29,16 @@
         cargarPedido(idPedido);
     }
 
-    function configurarOrigen() {
-        if (!vieneDelHistorial) {
-            return;
-        }
-
-        document.getElementById('rutaDetalle').textContent =
-            'Historial de compras / Detalle';
-        const volver = document.getElementById('volverDetalle');
-        volver.href = '/cliente/historial-compras.html';
-        volver.textContent = '← Volver al historial';
-    }
-
     function obtenerIdPedido() {
-        const valor = Number(parametros.get('id'));
-        return Number.isInteger(valor) && valor > 0 ? valor : null;
+        const valor = parametros.get('id');
+        const id = Number(valor);
+        return /^[0-9]+$/.test(valor ?? '') && id > 0 && id <= 2147483647 ? id : null;
     }
 
     async function cargarPedido(idPedido) {
         try {
             const response = await Auth.fetchAutenticado(
-                `${API}/${idPedido}`
+                `/api/cliente/pedidos/${idPedido}`
             );
             if (!response) {
                 return;

@@ -5,22 +5,18 @@
     const API_PRODUCTOS =
         "/api/productos";
 
+    let categorias = [];
+    let marcas = [];
+
     const API_CATEGORIAS =
-        "/api/categorias?activa=true";
+        "/api/categorias";
 
     const API_MARCAS =
-        "/api/marcas?activa=true";
-
-    const API_GRUPOS =
-        "/api/grupos-catalogo?activo=true";
-
-    const API_GRUPOS_BASE =
-        "/api/grupos-catalogo";
+        "/api/marcas";
 
 
     let idProducto = null;
     let guardando = false;
-    let cambiandoEstado = false;
 
 
     document.addEventListener(
@@ -193,15 +189,7 @@
             "marca"
         );
 
-    const grupoCatalogo =
-        document.getElementById(
-            "grupoCatalogo"
-        );
 
-    const avisoGrupoInactivoActual =
-    document.getElementById(
-        "avisoGrupoInactivoActual"
-    );
 
     const precioCosto =
         document.getElementById(
@@ -223,15 +211,7 @@
             "stockMinimo"
         );
 
-    const cantidadMinimaMayorista =
-        document.getElementById(
-            "cantidadMinimaMayorista"
-        );
 
-    const porcentajeMayorista =
-        document.getElementById(
-            "porcentajeMayorista"
-        );
 
     const enOferta =
         document.getElementById(
@@ -279,20 +259,8 @@
             "btnCerrarSesion"
         );
 
-    const estadoActualProducto =
-        document.getElementById(
-            "estadoActualProducto"
-        );
 
-    const btnPausarProducto =
-        document.getElementById(
-            "btnPausarProducto"
-        );
 
-    const btnDiscontinuarProducto =
-        document.getElementById(
-            "btnDiscontinuarProducto"
-        );
 
 
     // =====================================
@@ -305,17 +273,6 @@
         btnGestionarImagenes.addEventListener(
             "click",
             gestionarImagenes
-        );
-
-        btnPausarProducto.addEventListener(
-            "click",
-            pausarProducto
-        );
-
-
-        btnDiscontinuarProducto.addEventListener(
-            "click",
-            discontinuarProducto
         );
 
         formProducto.addEventListener(
@@ -355,55 +312,11 @@
 
     async function cargarOpciones() {
 
-        const [
-            categorias,
-            marcas,
-            grupos
-        ] =
-            await Promise.all([
-
-                obtenerOpciones(
-                    API_CATEGORIAS
-                ),
-
-                obtenerOpciones(
-                    API_MARCAS
-                ),
-
-                obtenerOpciones(
-                    API_GRUPOS
-                )
-
-            ]);
-
-
-        cargarSelect(
-            categoria,
-            categorias,
-            "id",
-            "nombre",
-            "Sin categoría"
-        );
-
-
-        cargarSelect(
-            marca,
-            marcas,
-            "id_marca",
-            "nombre",
-            "Sin marca"
-        );
-
-
-        cargarSelect(
-            grupoCatalogo,
-            grupos,
-            "idGrupoCatalogo",
-            "nombreVisible",
-            "Sin grupo"
-        );
+        [categorias, marcas] = await Promise.all([
+            obtenerOpciones(API_CATEGORIAS),
+            obtenerOpciones(API_MARCAS)
+        ]);
     }
-
 
     async function obtenerOpciones(
         url
@@ -521,177 +434,11 @@
             await response.json();
 
 
-        await prepararGrupoCatalogoActual(
-            producto.idGrupoCatalogo
-        );
-
-
         cargarDatosProducto(
             producto
         );
     }
 
-
-    // =====================================
-    // GRUPO DE CATÁLOGO - US63
-    // =====================================
-
-    async function prepararGrupoCatalogoActual(
-        idGrupoCatalogo
-    ) {
-
-        eliminarGrupoActualEspecial();
-
-        ocultarAvisoGrupoInactivoActual();
-
-
-        if (
-            idGrupoCatalogo === null
-            ||
-            idGrupoCatalogo === undefined
-        ) {
-
-            return;
-        }
-
-
-        const existeEntreOpciones =
-            Array.from(
-                grupoCatalogo.options
-            )
-                .some(
-                    option =>
-                        Number(
-                            option.value
-                        )
-                        ===
-                        Number(
-                            idGrupoCatalogo
-                        )
-                );
-
-
-        /*
-         * Si ya está en el select significa que actualmente
-         * está entre los grupos activos disponibles.
-         */
-        if (existeEntreOpciones) {
-            return;
-        }
-
-
-        /*
-         * Si no está entre los activos, consultamos el grupo
-         * porque puede ser una asociación previa que luego
-         * fue desactivada.
-         */
-        const response =
-            await Auth.fetchAutenticado(
-                `${API_GRUPOS_BASE}/${idGrupoCatalogo}`
-            );
-
-
-        if (!response) {
-
-            throw new Error(
-                "No se pudo consultar el grupo de catálogo actual."
-            );
-        }
-
-
-        if (!response.ok) {
-
-            throw new Error(
-                await obtenerMensajeError(
-                    response
-                )
-            );
-        }
-
-
-        const grupo =
-            await response.json();
-
-
-        const option =
-            document.createElement(
-                "option"
-            );
-
-
-        option.value =
-            grupo.idGrupoCatalogo;
-
-
-        if (grupo.activo) {
-
-            option.textContent =
-                grupo.nombreVisible;
-
-        } else {
-
-            option.textContent =
-                `${grupo.nombreVisible} (inactivo - asociación actual)`;
-
-
-            mostrarAvisoGrupoInactivoActual();
-        }
-
-
-        /*
-         * Esta opción existe únicamente para representar
-         * la asociación actual que no estaba dentro del
-         * listado normal de grupos activos.
-         */
-        option.dataset.grupoActualEspecial =
-            "true";
-
-
-        grupoCatalogo.appendChild(
-            option
-        );
-    }
-
-
-    function eliminarGrupoActualEspecial() {
-
-        grupoCatalogo
-            .querySelectorAll(
-                'option[data-grupo-actual-especial="true"]'
-            )
-            .forEach(
-                option =>
-                    option.remove()
-            );
-    }
-
-    function mostrarAvisoGrupoInactivoActual() {
-
-        avisoGrupoInactivoActual.textContent =
-            "Grupo de catálogo (inactivo - asociación actual). Podés conservarlo, cambiarlo por un grupo activo o quitarlo.";
-
-
-        avisoGrupoInactivoActual.classList.remove(
-            "oculto"
-        );
-    }
-
-
-    function ocultarAvisoGrupoInactivoActual() {
-
-        avisoGrupoInactivoActual.textContent =
-            "";
-
-
-        avisoGrupoInactivoActual.classList.add(
-            "oculto"
-        );
-    }
-
-
-    // =====================================
-    // CARGAR DATOS
-    // =====================================
 
     function cargarDatosProducto(
         producto
@@ -705,22 +452,8 @@
             producto.descripcion ?? "";
 
 
-        seleccionarValor(
-            categoria,
-            producto.idCategoria
-        );
-
-
-        seleccionarValor(
-            marca,
-            producto.idMarca
-        );
-
-
-        seleccionarValor(
-            grupoCatalogo,
-            producto.idGrupoCatalogo
-        );
+        cargarRelacion(categoria, categorias, "id", producto.idCategoria, "Sin categoría");
+        cargarRelacion(marca, marcas, "id_marca", producto.idMarca, "Sin marca");
 
 
         precioCosto.value =
@@ -739,16 +472,6 @@
             producto.stockMinimo ?? "";
 
 
-        cantidadMinimaMayorista.value =
-            producto.cantidadMinimaMayorista
-            ?? "";
-
-
-        porcentajeMayorista.value =
-            producto.porcentajeDescuentoMayorista
-            ?? "";
-
-
         enOferta.checked =
             Boolean(
                 producto.enOferta
@@ -760,12 +483,8 @@
             ?? "";
 
 
-        estado.value =
-            producto.estado;
-
-        actualizarAccionesEstado(
-            producto.estado
-        );
+        estado.value = producto.estado;
+        estado.querySelector('option[value="PAUSADO"]').disabled = producto.estado === "DISCONTINUADO";
 
 
         publicadoOnline.checked =
@@ -779,6 +498,15 @@
         actualizarContador();
     }
 
+
+    function cargarRelacion(select, opciones, clave, actual, textoVacio) {
+        const disponibles = opciones.filter(opcion => opcion.activa || opcion[clave] === actual);
+        cargarSelect(select, disponibles.map(opcion => ({
+            ...opcion,
+            nombre: opcion.activa ? opcion.nombre : opcion.nombre + " (inactiva, asociación actual)"
+        })), clave, "nombre", textoVacio);
+        seleccionarValor(select, actual);
+    }
 
     function seleccionarValor(
         select,
@@ -929,20 +657,6 @@
                 await response.json();
 
 
-            /*
-             * Después de guardar reconstruimos las opciones.
-             *
-             * Si conserva el mismo grupo inactivo:
-             * vuelve a mostrarse como asociación actual.
-             *
-             * Si cambió a un grupo activo o lo quitó:
-             * el antiguo grupo inactivo desaparece.
-             */
-            await prepararGrupoCatalogoActual(
-                productoActualizado.idGrupoCatalogo
-            );
-
-
             cargarDatosProducto(
                 productoActualizado
             );
@@ -977,204 +691,6 @@
 
 
     // =====================================
-    // ESTADO PRODUCTO - US29
-    // =====================================
-
-    function actualizarAccionesEstado(
-        estadoProducto
-    ) {
-
-        estadoActualProducto.textContent =
-            obtenerNombreEstado(
-                estadoProducto
-            );
-
-
-        btnPausarProducto.disabled =
-            cambiandoEstado
-            ||
-            estadoProducto === "PAUSADO"
-            ||
-            estadoProducto === "DISCONTINUADO";
-
-
-        btnDiscontinuarProducto.disabled =
-            cambiandoEstado
-            ||
-            estadoProducto === "DISCONTINUADO";
-    }
-
-
-    function obtenerNombreEstado(
-        estadoProducto
-    ) {
-
-        if (
-            estadoProducto === "ACTIVO"
-        ) {
-
-            return "Activo";
-        }
-
-
-        if (
-            estadoProducto === "PAUSADO"
-        ) {
-
-            return "Pausado";
-        }
-
-
-        if (
-            estadoProducto === "DISCONTINUADO"
-        ) {
-
-            return "Discontinuado";
-        }
-
-
-        return estadoProducto;
-    }
-
-
-    async function pausarProducto() {
-
-        const confirmado =
-            window.confirm(
-                "¿Confirmás que querés pausar este producto?"
-            );
-
-
-        if (!confirmado) {
-            return;
-        }
-
-
-        await cambiarEstadoProducto(
-            "pausar",
-            "Producto pausado correctamente."
-        );
-    }
-
-
-    async function discontinuarProducto() {
-
-        const confirmado =
-            window.confirm(
-                "¿Confirmás que querés discontinuar este producto?"
-            );
-
-
-        if (!confirmado) {
-            return;
-        }
-
-
-        await cambiarEstadoProducto(
-            "discontinuar",
-            "Producto discontinuado correctamente."
-        );
-    }
-
-
-    async function cambiarEstadoProducto(
-        accion,
-        mensajeExito
-    ) {
-
-        if (
-            cambiandoEstado
-            ||
-            guardando
-        ) {
-
-            return;
-        }
-
-
-        ocultarMensaje();
-
-
-        try {
-
-            cambiandoEstado = true;
-
-
-            btnPausarProducto.disabled =
-                true;
-
-            btnDiscontinuarProducto.disabled =
-                true;
-
-
-            const response =
-                await Auth.fetchAutenticado(
-                    `${API_PRODUCTOS}/${idProducto}/${accion}`,
-                    {
-                        method: "PATCH"
-                    }
-                );
-
-
-            if (!response) {
-                return;
-            }
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    await obtenerMensajeError(
-                        response
-                    )
-                );
-            }
-
-
-            const productoActualizado =
-                await response.json();
-
-
-            estado.value =
-                productoActualizado.estado;
-
-
-            actualizarAccionesEstado(
-                productoActualizado.estado
-            );
-
-
-            mostrarMensaje(
-                mensajeExito,
-                "exito"
-            );
-
-
-        } catch (error) {
-
-            console.error(error);
-
-
-            mostrarMensaje(
-                error.message ||
-                "No se pudo cambiar el estado del producto.",
-                "error"
-            );
-
-
-        } finally {
-
-            cambiandoEstado = false;
-
-
-            actualizarAccionesEstado(
-                estado.value
-            );
-        }
-    }
-
-
-    // =====================================
     // REQUEST
     // =====================================
 
@@ -1204,12 +720,6 @@
                 ),
 
 
-            idGrupoCatalogo:
-                valorEnteroONull(
-                    grupoCatalogo.value
-                ),
-
-
             precioCosto:
                 valorDecimalONull(
                     precioCosto.value
@@ -1225,18 +735,6 @@
             stockMinimo:
                 valorEnteroONull(
                     stockMinimo.value
-                ),
-
-
-            cantidadMinimaMayorista:
-                valorEnteroONull(
-                    cantidadMinimaMayorista.value
-                ),
-
-
-            porcentajeDescuentoMayorista:
-                valorDecimalONull(
-                    porcentajeMayorista.value
                 ),
 
 
@@ -1369,92 +867,6 @@
                 "El stock mínimo"
             )
         ) {
-
-            valido = false;
-        }
-
-
-        const tieneCantidadMayorista =
-            cantidadMinimaMayorista.value
-            !== "";
-
-
-        const tienePorcentajeMayorista =
-            porcentajeMayorista.value
-            !== "";
-
-
-        if (
-            tieneCantidadMayorista
-            !==
-            tienePorcentajeMayorista
-        ) {
-
-            if (!tieneCantidadMayorista) {
-
-                marcarError(
-                    cantidadMinimaMayorista,
-                    "errorCantidadMayorista",
-                    "Debés indicar la cantidad mínima."
-                );
-            }
-
-
-            if (!tienePorcentajeMayorista) {
-
-                marcarError(
-                    porcentajeMayorista,
-                    "errorPorcentajeMayorista",
-                    "Debés indicar el porcentaje."
-                );
-            }
-
-
-            valido = false;
-        }
-
-
-        if (
-            tieneCantidadMayorista
-            &&
-            (
-                !Number.isInteger(
-                    Number(
-                        cantidadMinimaMayorista.value
-                    )
-                )
-                ||
-                Number(
-                    cantidadMinimaMayorista.value
-                ) <= 0
-            )
-        ) {
-
-            marcarError(
-                cantidadMinimaMayorista,
-                "errorCantidadMayorista",
-                "La cantidad mínima debe ser un entero mayor a cero."
-            );
-
-
-            valido = false;
-        }
-
-
-        if (
-            tienePorcentajeMayorista
-            &&
-            !porcentajeValido(
-                porcentajeMayorista.value
-            )
-        ) {
-
-            marcarError(
-                porcentajeMayorista,
-                "errorPorcentajeMayorista",
-                "El porcentaje debe ser mayor a 0 y menor o igual a 100."
-            );
-
 
             valido = false;
         }
@@ -1727,8 +1139,6 @@
         if (
             guardando
             ||
-            cambiandoEstado
-            ||
             idProducto === null
         ) {
 
@@ -1751,8 +1161,6 @@
 
             if (
                 guardando
-                ||
-                cambiandoEstado
             ) {
                 return;
             }
@@ -1818,11 +1226,6 @@
 
             stockActual.disabled =
                 true;
-
-
-            actualizarAccionesEstado(
-                estado.value
-            );
         }
     }
 

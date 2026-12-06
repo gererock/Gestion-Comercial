@@ -8,6 +8,7 @@ import gestion_comercial.entity.DetallePedido;
 import gestion_comercial.entity.MedioPago;
 import gestion_comercial.entity.Pedido;
 import gestion_comercial.entity.TipoVenta;
+import gestion_comercial.entity.EstadoPedido;
 import gestion_comercial.repository.ClienteRepository;
 import gestion_comercial.exception.PedidoNoEncontradoException;
 import gestion_comercial.repository.DetallePedidoRepository;
@@ -41,10 +42,10 @@ public class HistorialVentaService
     @Override
     @Transactional(readOnly = true)
     public List<HistorialVentaResponse> listarHistorial(LocalDate fecha, LocalDate desde, LocalDate hasta,
-            String cliente, BigDecimal montoMinimo, BigDecimal montoMaximo, TipoVenta tipoVenta) {
+            String cliente, BigDecimal montoMinimo, BigDecimal montoMaximo, TipoVenta tipoVenta, EstadoPedido estadoPedido) {
         validarFiltros(fecha, desde, hasta, cliente, montoMinimo, montoMaximo);
         var specification = construirFiltros(fecha, desde, hasta, obtenerIdsClientes(cliente),
-                montoMinimo, montoMaximo, tipoVenta);
+                montoMinimo, montoMaximo, tipoVenta, estadoPedido);
 
         return pedidoRepository
                 .findAll(specification, Sort.by(Sort.Order.desc("fechaCreacion"), Sort.Order.desc("idPedido")))
@@ -117,7 +118,7 @@ public class HistorialVentaService
     }
 
     private Specification<Pedido> construirFiltros(LocalDate fecha, LocalDate desde, LocalDate hasta,
-            List<Integer> clientes, BigDecimal montoMinimo, BigDecimal montoMaximo, TipoVenta tipoVenta) {
+            List<Integer> clientes, BigDecimal montoMinimo, BigDecimal montoMaximo, TipoVenta tipoVenta, EstadoPedido estadoPedido) {
         return (root, query, cb) -> {
             var filtros = new ArrayList<Predicate>();
             LocalDate inicio = fecha != null ? fecha : desde;
@@ -142,6 +143,9 @@ public class HistorialVentaService
             }
             if (tipoVenta != null) {
                 filtros.add(cb.equal(root.get("tipoVenta"), tipoVenta));
+            }
+            if (estadoPedido != null) {
+                filtros.add(cb.equal(root.get("estadoPedido"), estadoPedido));
             }
             return cb.and(filtros.toArray(Predicate[]::new));
         };
@@ -187,7 +191,10 @@ public class HistorialVentaService
 
                 pedido.getDescuentoOferta(),
 
-                pedido.getTotal());
+                pedido.getTotal(),
+                pedido.getDireccionEnvio(),
+                pedido.getLocalidadEnvio(),
+                pedido.getDescripcionPago());
     }
 
     private HistorialVentaProductoResponse convertirProducto(DetallePedido detalle) {

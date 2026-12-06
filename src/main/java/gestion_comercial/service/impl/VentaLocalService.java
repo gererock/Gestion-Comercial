@@ -65,7 +65,7 @@ public class VentaLocalService implements IVentaLocalService {
         }
 
         Cliente cliente = obtenerCliente(request.idCliente());
-        MedioPago medio = medios.findByIdMedioPagoAndActivoTrue(request.idMedioPago())
+        MedioPago medio = medios.buscarActivoParaConfirmar(request.idMedioPago())
                 .orElseThrow(() -> new IllegalArgumentException("El medio de pago seleccionado no existe o no está activo."));
         List<Linea> lineas = new ArrayList<>();
         // TreeMap garantiza el mismo orden de bloqueo para todas las confirmaciones.
@@ -87,12 +87,8 @@ public class VentaLocalService implements IVentaLocalService {
                 .reduce(new BigDecimal("0.00"), BigDecimal::add);
         BigDecimal oferta = lineas.stream().map(Linea::oferta)
                 .reduce(new BigDecimal("0.00"), BigDecimal::add);
-        BigDecimal mayorista = lineas.stream().map(Linea::mayorista)
+        BigDecimal total = lineas.stream().map(Linea::neto)
                 .reduce(new BigDecimal("0.00"), BigDecimal::add);
-        BigDecimal netoProductos = bruto.subtract(oferta).subtract(mayorista);
-        BigDecimal descuentoCliente = calcularDescuentoCliente(netoProductos,
-                cliente == null ? null : cliente.getDescuentoPorcentaje());
-        BigDecimal total = netoProductos.subtract(descuentoCliente);
         validarImporte(bruto);
         validarImporte(total);
 
@@ -103,7 +99,7 @@ public class VentaLocalService implements IVentaLocalService {
         pedido.setClaveConfirmacion(request.claveOperacion());
         pedido.setVendedorResponsable(usuario);
         pedido.setCliente(cliente);
-        pedido.setDescuentoCliente(descuentoCliente);
+        pedido.setDescuentoCliente(new BigDecimal("0.00"));
         pedido.setTipoVenta(TipoVenta.LOCAL);
         pedido.setEstadoPedido(EstadoPedido.ENTREGADO);
         pedido.setEstadoPago(request.estadoPago());
@@ -114,7 +110,7 @@ public class VentaLocalService implements IVentaLocalService {
         pedido.setFechaActualizacion(ahora);
         pedido.setSubtotal(bruto);
         pedido.setDescuentoOferta(oferta);
-        pedido.setDescuentoMayorista(mayorista);
+        pedido.setDescuentoMayorista(new BigDecimal("0.00"));
         pedido.setTotal(total);
 
         pedidos.saveAndFlush(pedido);
@@ -132,7 +128,7 @@ public class VentaLocalService implements IVentaLocalService {
             detalle.setCantidad(linea.cantidad());
             detalle.setPrecioUnitario(producto.getPrecioVenta());
             detalle.setCostoUnitario(producto.getPrecioCosto());
-            detalle.setDescuentoAplicado(linea.oferta().add(linea.mayorista()).setScale(2));
+            detalle.setDescuentoAplicado(linea.oferta());
             detalle.setSubtotal(linea.neto());
             detalles.save(detalle);
             guardados.add(detalle);
@@ -168,8 +164,8 @@ public class VentaLocalService implements IVentaLocalService {
 
     private Cliente obtenerCliente(Integer idCliente) {
         if (idCliente == null) return null;
-        // Reutiliza el bloqueo de cliente utilizado para leer/modificar su descuento.
-        Cliente cliente = clientes.buscarPorIdParaModificarDescuento(idCliente)
+        // Comparte el bloqueo con la edición administrativa del estado del cliente.
+        Cliente cliente = clientes.buscarParaEdicionInterna(idCliente)
                 .orElseThrow(() -> new ClienteNoEncontradoException("El cliente indicado no existe."));
         if (!Boolean.TRUE.equals(cliente.getEstado())) {
             throw new PedidoConfirmacionException("El cliente indicado está inactivo.");

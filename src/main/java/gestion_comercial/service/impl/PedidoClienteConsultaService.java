@@ -35,7 +35,7 @@ public class PedidoClienteConsultaService
         Cliente cliente = obtenerCliente(emailCliente);
 
         return pedidoRepository
-                .findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDesc(
+                .findByCliente_IdClienteAndTipoVentaOrderByFechaCreacionDescIdPedidoDesc(
                         cliente.getIdCliente(),
                         TipoVenta.ONLINE
                 )

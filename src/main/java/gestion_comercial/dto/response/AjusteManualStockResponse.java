@@ -13,6 +13,7 @@ public record AjusteManualStockResponse(
         Integer stockAnterior,
         Integer stockPosterior,
         LocalDateTime fecha,
+        String observacion,
         String mensaje
 ) {
 }

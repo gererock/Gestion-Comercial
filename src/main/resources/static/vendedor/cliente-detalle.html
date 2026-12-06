@@ -86,20 +86,11 @@
 
             <div class="titulo-acciones">
 
-                <a id="btnHistorialCompras" href="#" class="btn btn-light">
+                <a id="btnHistorialCompras" href="#" class="btn btn-light oculto">
                     Ver historial de compras
                 </a>
-                <a id="btnGestionarNota" href="#" class="btn btn-light oculto">
-                    Gestionar nota interna
-                </a>
 
-                <a id="btnGestionarDescuento" href="#" class="btn btn-light oculto">
-                    Gestionar descuento
-                </a>
 
-                <a id="btnAsociarUsuario" href="#" class="btn btn-light oculto">
-                    Asociar usuario
-                </a>
 
                 <a id="btnEditarCliente" href="#" class="btn btn-primary oculto">
                     Editar cliente
@@ -168,7 +159,7 @@
             </div>
 
 
-            <div class="seccion-detalle">
+            <div class="seccion-detalle oculto" data-solo-admin>
 
                 <h3>
                     Datos comerciales
@@ -179,35 +170,15 @@
                     <strong id="razonSocial">-</strong>
                 </div>
 
-                <div class="dato">
-                    <span>CUIT</span>
-                    <strong id="cuit">-</strong>
-                </div>
 
-                <div class="dato">
-                    <span>Condición frente al IVA</span>
-                    <strong id="condicionIva">-</strong>
-                </div>
 
-                <div class="dato">
-                    <span>Dirección de facturación</span>
-                    <strong id="direccionFacturacion">-</strong>
-                </div>
 
-                <div class="dato">
-                    <span>Localidad</span>
-                    <strong id="localidadFacturacion">-</strong>
-                </div>
 
-                <div class="dato">
-                    <span>Provincia</span>
-                    <strong id="provinciaFacturacion">-</strong>
-                </div>
 
             </div>
 
 
-            <div class="seccion-detalle">
+            <div class="seccion-detalle oculto" data-solo-admin>
 
                 <h3>
                     Cuenta de usuario asociada
@@ -226,23 +197,15 @@
             </div>
 
 
-            <div class="seccion-detalle">
+            <div class="seccion-detalle oculto" data-solo-admin>
 
                 <h3>
-                    Información interna
+                    Información de alta
                 </h3>
 
-                <div class="dato">
-                    <span>Descuento</span>
-                    <strong id="descuento">-</strong>
-                </div>
 
-                <div class="dato">
-                    <span>Nota interna</span>
-                    <strong id="notaInterna">-</strong>
-                </div>
 
-                <div class="dato">
+                <div class="dato oculto" data-solo-admin>
                     <span>Fecha de alta</span>
                     <strong id="fechaAlta">-</strong>
                 </div>

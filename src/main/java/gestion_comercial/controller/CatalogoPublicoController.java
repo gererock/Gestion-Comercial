@@ -46,10 +46,7 @@ public class CatalogoPublicoController {
             String nombre,
 
             @RequestParam(required = false)
-            Integer idCategoria,
-
-            @RequestParam(required = false)
-            Integer idMarca
+            Integer idCategoria
     ) {
 
         return ResponseEntity.ok(
@@ -57,9 +54,7 @@ public class CatalogoPublicoController {
 
                         nombre,
 
-                        idCategoria,
-
-                        idMarca
+                        idCategoria
                 )
         );
     }
