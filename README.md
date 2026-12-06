@@ -47,10 +47,12 @@ Las imágenes cargadas desde la administración se escriben bajo `uploads/produc
 
 ### Obtener el código
 
-Mientras el PR #107 permanezca pendiente, la versión validada se encuentra en `feature/reduccion-admin`. La futura versión integrada estará en `dev` una vez que se confirme la integración. [PR #107](https://github.com/gererock/Gestion-Comercial/pull/107)
+La versión reducida definitiva del trabajo final está integrada en la [rama dev](https://github.com/gererock/Gestion-Comercial/tree/dev) mediante el [PR #107](https://github.com/gererock/Gestion-Comercial/pull/107).
+
+La [rama proyecto-completo](https://github.com/gererock/Gestion-Comercial/tree/proyecto-completo) conserva el código versionado anterior a la reducción del alcance. Este respaldo histórico excluye las bases de datos y puede carecer de las correcciones de seguridad posteriores.
 
 ```sh
-git clone --branch feature/reduccion-admin https://github.com/gererock/Gestion-Comercial.git Gestion-Comercial-Trabajo-Final
+git clone --branch dev https://github.com/gererock/Gestion-Comercial.git Gestion-Comercial-Trabajo-Final
 cd Gestion-Comercial-Trabajo-Final
 ```
 
