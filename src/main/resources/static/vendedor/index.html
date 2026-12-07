@@ -1,79 +1,89 @@
 <!doctype html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
-    <title>Panel vendedor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel de vendedor | Gestión Comercial</title>
+    <link rel="stylesheet" href="/css/paneles.css">
 </head>
+<body class="panel">
+    <div id="panel" hidden>
+        <header class="panel-cabecera">
+            <div class="panel-contenedor panel-cabecera__contenido">
+                <div class="panel-marca">
+                    <span class="panel-marca__icono">
+                        <svg class="panel-marca__dibujo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M3 9l2-5h14l2 5 M4 9v11h16V9 M3 9h18 M10 20v-6h4v6"/>
+                    </svg>
+                    </span>
+                    <span>Gestión Comercial</span>
+                </div>
+                <button class="panel-salir" id="logout" type="button">Cerrar sesión</button>
+            </div>
+        </header>
 
-<body>
+        <main class="panel-contenedor panel-principal" aria-labelledby="titulo-panel">
+            <div class="panel-intro">
+                <h1 id="titulo-panel">Panel de vendedor</h1>
+                <p id="usuario" hidden></p>
+            </div>
 
-<h1>Panel vendedor</h1>
+            <nav class="panel-modulos" aria-label="Módulos del vendedor">
+            <section class="panel-modulo" aria-labelledby="modulo-ventas">
+                <div class="panel-modulo__titulo">
+                    <svg class="panel-modulo__icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6 M9 12h6"/>
+                    </svg>
+                    <h2 id="modulo-ventas">Ventas y pedidos</h2>
+                </div>
+                <ul class="panel-modulo__lista">
+                    <li><a href="/vendedor/venta-local.html">Registrar venta local</a></li>
+                    <li><a href="/vendedor/pedidos-pendientes.html">Pedidos online</a></li>
+                    <li><a class="panel-enlace--secundario" href="/vendedor/estado-pago-pedido.html">Actualizar estado de pago de pedido</a></li>
+                </ul>
+            </section>
 
-<p id="usuario"></p>
-<a href="/vendedor/venta-local.html">Registrar venta local</a><br>
+            <section class="panel-modulo" aria-labelledby="modulo-productos">
+                <div class="panel-modulo__titulo">
+                    <svg class="panel-modulo__icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"/>
+                    </svg>
+                    <h2 id="modulo-productos">Productos e inventario</h2>
+                </div>
+                <ul class="panel-modulo__lista">
+                    <li><a href="/productos-stock.html">Consultar productos y stock</a></li>
+                </ul>
+            </section>
 
+            <section class="panel-modulo" aria-labelledby="modulo-clientes">
+                <div class="panel-modulo__titulo">
+                    <svg class="panel-modulo__icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M20 21v-2a4 4 0 0 0-3-4 M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M16 4a4 4 0 0 1 0 8"/>
+                    </svg>
+                    <h2 id="modulo-clientes">Clientes</h2>
+                </div>
+                <ul class="panel-modulo__lista">
+                    <li><a href="/vendedor/clientes.html">Consultar clientes</a></li>
+                </ul>
+            </section>
+        </nav>
+        </main>
+    </div>
 
-<a href="/productos-stock.html">
-    Consultar productos y stock
-</a>
+    <script src="/js/auth.js"></script>
+    <script>
+        if (Auth.requerirRol('VENDEDOR', 'ADMINISTRADOR')) {
+            const usuario = Auth.obtenerUsuario();
+            const bienvenida = document.getElementById('usuario');
 
-<a href="/vendedor/pedidos-pendientes.html">
-    Consultar pedidos online pendientes
-</a>
+            if (usuario && usuario.nombre) {
+                bienvenida.textContent = `Bienvenido, ${usuario.nombre}`;
+                bienvenida.hidden = false;
+            }
 
-<br>
-
-<br>
-
-<a href="/vendedor/estado-pago-pedido.html">
-    Actualizar estado de pago de pedido
-</a>
-<br>
-<a href="/vendedor/clientes.html">
-    Consultar clientes
-</a>
-
-<br>
-
-<br>
-<br>
-
-<button id="logout">
-    Cerrar sesión
-</button>
-
-
-<script src="../js/auth.js"></script>
-
-<script>
-
-    if (Auth.requerirRol(
-            'VENDEDOR',
-            'ADMINISTRADOR'
-        )) {
-
-        const usuario =
-            Auth.obtenerUsuario();
-
-        document.getElementById(
-            'usuario'
-        ).textContent =
-            `Bienvenido, ${usuario.nombre}`;
-    }
-
-    document.getElementById(
-        'logout'
-    ).addEventListener(
-        'click',
-        Auth.cerrarSesion
-    );
-
-</script>
-
+            document.getElementById('logout').addEventListener('click', Auth.cerrarSesion);
+            document.getElementById('panel').hidden = false;
+        }
+    </script>
 </body>
-
 </html>
