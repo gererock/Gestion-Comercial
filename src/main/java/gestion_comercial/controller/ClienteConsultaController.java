@@ -35,8 +35,12 @@ public class ClienteConsultaController {
             clienteConsultaService;
 
     @GetMapping
-    public ResponseEntity<List<?>> listar(@RequestParam(required = false) String busqueda, Authentication auth) {
+    public ResponseEntity<List<?>> listar(@RequestParam(required = false) String busqueda,
+                                         @RequestParam(required = false) Boolean estado, Authentication auth) {
         var clientes = clienteConsultaService.listar(busqueda);
+        if (estado != null) {
+            clientes = clientes.stream().filter(cliente -> estado.equals(cliente.estado())).toList();
+        }
         return ResponseEntity.ok(esAdministrador(auth) ? clientes : clientes.stream().map(ClienteVendedor::desde).toList());
     }
 

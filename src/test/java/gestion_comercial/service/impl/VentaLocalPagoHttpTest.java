@@ -103,22 +103,23 @@ class VentaLocalPagoHttpTest {
         return post("/api/vendedor/ventas-locales", usuarios.findByEmailIgnoreCase("vendedor@gestion.local").orElseThrow(), body);
     }
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings={"PAGADO","PENDIENTE"})
+    @org.junit.jupiter.params.provider.NullSource
+    @org.junit.jupiter.params.provider.ValueSource(strings={"PAGADO"})
     void guardaPagoYNormalizaDescripcion(String estado) throws Exception {
         for (var medio : medios.findByActivoOrderByNombreAsc(true)) {
             UUID clave=UUID.randomUUID();
             var respuesta=vender(body(clave,medio.getIdMedioPago(),estado,"  Abona al retirar  "));
             assertEquals(201,respuesta.statusCode(),respuesta.body());
             assertEquals(medio.getIdMedioPago(),jdbc.queryForObject("select id_medio_pago from pedidos where clave_confirmacion=?",Integer.class,clave));
-            assertEquals(estado,jdbc.queryForObject("select estado_pago from pedidos where clave_confirmacion=?",String.class,clave));
+            assertEquals("PAGADO",jdbc.queryForObject("select estado_pago from pedidos where clave_confirmacion=?",String.class,clave));
             assertEquals("Abona al retirar",jdbc.queryForObject("select descripcion_pago from pedidos where clave_confirmacion=?",String.class,clave));
             assertTrue(respuesta.body().contains(medio.getNombre()));
         }
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.NullAndEmptySource
-    @org.junit.jupiter.params.provider.ValueSource(strings={"   ","@@@@"})
-    void pendienteSinDescripcionSignificativaNoEscribe(String descripcion) throws Exception {
+    @org.junit.jupiter.params.provider.ValueSource(strings={"   ","@@@@","Abona al retirar"})
+    void pendienteSeRechazaConOSinDescripcion(String descripcion) throws Exception {
         var antes=snapshot();var r=vender(body(UUID.randomUUID(),medioPago,"PENDIENTE",descripcion));
         assertEquals(400,r.statusCode(),r.body());assertEquals(antes,snapshot());
     }
@@ -130,7 +131,6 @@ class VentaLocalPagoHttpTest {
         assertNull(jdbc.queryForObject("select descripcion_pago from pedidos where clave_confirmacion=?",String.class,clave));
     }
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.NullSource
     @org.junit.jupiter.params.provider.ValueSource(strings={"","PARCIAL","CUENTA_CORRIENTE","A_CONFIRMAR"})
     void estadoInvalidoNoEscribe(String estado) throws Exception {
         var antes=snapshot();var r=vender(body(UUID.randomUUID(),medioPago,estado,"Abona al retirar"));assertEquals(400,r.statusCode(),r.body());assertEquals(antes,snapshot());
@@ -150,12 +150,15 @@ class VentaLocalPagoHttpTest {
         } finally {medios.deleteById(medio.getIdMedioPago());}
     }
     @Test void reintentoMismoPagoYTrimEsValidoYVariantesDanConflicto() throws Exception {
-        UUID clave=UUID.randomUUID();assertEquals(201,vender(body(clave,medioPago,"PENDIENTE"," Abona al retirar ")).statusCode());var antes=snapshot();
-        assertEquals(201,vender(body(clave,medioPago,"PENDIENTE","Abona al retirar")).statusCode());assertEquals(antes,snapshot());
+        UUID clave=UUID.randomUUID();assertEquals(201,vender(body(clave,medioPago,"PAGADO"," Abona al retirar ")).statusCode());var antes=snapshot();
+        String sinEstado = body(clave,medioPago,null,"Abona al retirar").replace(",\"estadoPago\":null", "");
+        assertEquals(201,vender(sinEstado).statusCode());assertEquals(antes,snapshot());
         int otro=medios.findByActivoOrderByNombreAsc(true).stream().filter(m->m.getIdMedioPago()!=medioPago).findFirst().orElseThrow().getIdMedioPago();
-        for(String body:List.of(body(clave,otro,"PENDIENTE","Abona al retirar"),body(clave,medioPago,"PAGADO","Abona al retirar"),body(clave,medioPago,"PENDIENTE","Abona mañana"))){
+        for(String body:List.of(body(clave,otro,"PAGADO","Abona al retirar"),body(clave,medioPago,"PAGADO","Abona mañana"))){
             var r=vender(body);assertEquals(409,r.statusCode(),r.body());assertEquals(antes,snapshot());
         }
+        assertEquals(400,vender(body(clave,medioPago,"PENDIENTE","Abona al retirar")).statusCode());
+        assertEquals(antes,snapshot());
     }
     @Test void listadoActivosYSoloRolesAutorizados() throws Exception {
         for(String email:List.of("vendedor@gestion.local","admin@gestion.local")){
@@ -168,7 +171,8 @@ class VentaLocalPagoHttpTest {
         assertEquals(401,HttpClient.newHttpClient().send(req,HttpResponse.BodyHandlers.ofString()).statusCode());assertEquals(antes,snapshot());
     }
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings={"PAGADO","PENDIENTE"})
+    @org.junit.jupiter.params.provider.NullSource
+    @org.junit.jupiter.params.provider.ValueSource(strings={"PAGADO"})
     void ventaNuevaConClienteLegadoYPagoNoAplicaDescuento(String estado) throws Exception {
         UUID clave=UUID.randomUUID();String contenido=body(clave,medioPago,estado,"Transferencia pendiente");
         contenido=contenido.replace("{\"claveOperacion", "{\"idCliente\":"+a.cliente().getIdCliente()+",\"claveOperacion");

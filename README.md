@@ -7,10 +7,12 @@ Gestión Comercial es un sistema web desarrollado como trabajo final de la Tecni
 | Rol | Operaciones |
 | --- | --- |
 | Cliente | Acceder a la portada pública, buscar y filtrar en el catálogo, consultar productos e imágenes y gestionar el carrito. Registrarse e iniciar sesión, confirmar pedidos, elegir un medio de pago y optar por retiro o envío a una dirección propia. Consultar el estado y el historial de los pedidos propios. |
-| Vendedor | Consultar pedidos y su detalle, aprobarlos o cancelarlos, gestionar la preparación y la entrega y actualizar el estado de pago. Consultar clientes, productos y stock. Registrar ventas locales a consumidor final o a un cliente, con el medio y estado de pago correspondientes. |
+| Vendedor | Consultar pedidos y su detalle, aprobarlos o cancelarlos, gestionar la preparación y la entrega y actualizar el pago de pedidos online no cancelados. Consultar clientes, productos y stock. Registrar ventas locales pagadas a consumidor final o a un cliente activo, con un medio de pago obligatorio. |
 | Administrador | Gestionar productos, imágenes, categorías y marcas, reponer y ajustar existencias y consultar movimientos. Dar de alta y editar clientes, consultar ventas y sus detalles, revisar el reporte general y los productos más vendidos y configurar medios de pago, mínimo de envío y localidades habilitadas. |
 
 El alcance comprende **35 historias independientes**, distribuidas en 13 de cliente, 8 de vendedor y 14 de administrador.
+
+En `POST /api/vendedor/ventas-locales`, omitir `estadoPago` o enviarlo como `null` equivale a `PAGADO`. Un valor explícito `PENDIENTE` se rechaza con HTTP 400. Las ventas locales históricas conservan su estado y los pedidos online mantienen su propio flujo de pago.
 
 ## Tecnologías utilizadas
 

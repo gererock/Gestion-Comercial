@@ -102,7 +102,7 @@ public class VentaLocalService implements IVentaLocalService {
         pedido.setDescuentoCliente(new BigDecimal("0.00"));
         pedido.setTipoVenta(TipoVenta.LOCAL);
         pedido.setEstadoPedido(EstadoPedido.ENTREGADO);
-        pedido.setEstadoPago(request.estadoPago());
+        pedido.setEstadoPago(EstadoPago.PAGADO);
         pedido.setMedioPago(medio);
         pedido.setDescripcionPago(descripcion);
         pedido.setMedioEntrega(MedioEntrega.RETIRO_LOCAL);
@@ -150,16 +150,15 @@ public class VentaLocalService implements IVentaLocalService {
     }
 
     private String normalizarPago(VentaLocalRequest request) {
-        if (request.idMedioPago() == null || request.idMedioPago() <= 0 || request.estadoPago() == null) {
-            throw new IllegalArgumentException("Seleccioná un medio de pago y un estado válidos.");
+        if (request.idMedioPago() == null || request.idMedioPago() <= 0) {
+            throw new IllegalArgumentException("Seleccioná un medio de pago válido.");
+        }
+        // Omitir el estado equivale a PAGADO; se conserva el campo para validar llamadas explícitas.
+        if (request.estadoPago() != null && request.estadoPago() != EstadoPago.PAGADO) {
+            throw new IllegalArgumentException("Las ventas locales solo se registran como pagadas.");
         }
         String descripcion = request.descripcionPago() == null ? null : request.descripcionPago().trim();
-        if (descripcion != null && descripcion.isEmpty()) descripcion = null;
-        if (request.estadoPago() == EstadoPago.PENDIENTE
-                && (descripcion == null || !descripcion.codePoints().anyMatch(Character::isLetterOrDigit))) {
-            throw new IllegalArgumentException("El pago pendiente requiere una descripción con letras o números.");
-        }
-        return descripcion;
+        return descripcion == null || descripcion.isEmpty() ? null : descripcion;
     }
 
     private Cliente obtenerCliente(Integer idCliente) {
@@ -209,7 +208,7 @@ public class VentaLocalService implements IVentaLocalService {
         }
         if (pedido.getMedioPago() == null
                 || !Objects.equals(pedido.getMedioPago().getIdMedioPago(), request.idMedioPago())
-                || pedido.getEstadoPago() != request.estadoPago()
+                || pedido.getEstadoPago() != EstadoPago.PAGADO
                 || !Objects.equals(pedido.getDescripcionPago(), descripcion)) {
             throw new PedidoConfirmacionException("La clave ya fue utilizada con otros datos de pago.");
         }

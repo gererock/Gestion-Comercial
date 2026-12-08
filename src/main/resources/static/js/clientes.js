@@ -79,6 +79,9 @@
         );
 
 
+    const filtroEstado = document.getElementById('estadoCliente');
+    let versionConsulta = 0;
+
     iniciar();
 
 
@@ -102,6 +105,7 @@
             'submit',
             buscar
         );
+        filtroEstado.addEventListener('change', () => formBusqueda.requestSubmit());
 
 
         btnLimpiar.addEventListener(
@@ -192,8 +196,7 @@
 
     function limpiarBusqueda() {
 
-        inputBusqueda.value =
-            '';
+        formBusqueda.reset();
 
 
         cargarClientes(
@@ -205,6 +208,7 @@
     async function cargarClientes(
             busqueda
     ) {
+        const version = ++versionConsulta;
 
         ocultarMensaje();
 
@@ -223,19 +227,10 @@
 
         try {
 
-            let url =
-                API;
-
-
-            if (
-                busqueda !== null
-            ) {
-
-                url +=
-                    `?busqueda=${encodeURIComponent(
-                        busqueda
-                    )}`;
-            }
+            const parametros = new URLSearchParams();
+            if (busqueda) parametros.set('busqueda', busqueda);
+            if (filtroEstado.value) parametros.set('estado', filtroEstado.value);
+            const url = parametros.size ? `${API}?${parametros}` : API;
 
 
             const response =
@@ -267,6 +262,7 @@
             const clientes =
                 await response.json();
 
+            if (version !== versionConsulta) return;
 
             renderizarClientes(
                 clientes,
@@ -275,6 +271,7 @@
 
         } catch (error) {
 
+            if (version !== versionConsulta) return;
             mostrarError(
                 error.message
                 ||
@@ -283,9 +280,7 @@
 
         } finally {
 
-            cargando.classList.add(
-                'oculto'
-            );
+            if (version === versionConsulta) cargando.classList.add('oculto');
         }
     }
 

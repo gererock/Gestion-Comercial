@@ -98,8 +98,9 @@ public class PedidoPendienteService implements IPedidoPendienteService {
                     root.get("estadoPedido").in(ESTADOS_PENDIENTES)
             );
 
-            EstadoPedido estado = estadoPedido == null ? EstadoPedido.PENDIENTE_APROBACION : estadoPedido;
-            filtros.add(cb.equal(root.get("estadoPedido"), estado));
+            if (estadoPedido != null) {
+                filtros.add(cb.equal(root.get("estadoPedido"), estadoPedido));
+            }
 
             // Filtro por modalidad de entrega.
             if (medioEntrega != null) {

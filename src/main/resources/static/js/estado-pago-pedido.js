@@ -732,8 +732,9 @@
 
 
         const cancelado = pedidoActual.estadoPedido === 'CANCELADO';
-        estadoPago.querySelector('[value="PAGADO"]').disabled = cancelado;
-        estadoPago.value = cancelado ? 'PENDIENTE' : pedidoActual.estadoPago;
+        formPago.classList.toggle('oculto', cancelado);
+        document.getElementById('pagoSoloConsulta').classList.toggle('oculto', !cancelado);
+        estadoPago.value = pedidoActual.estadoPago;
 
 
         descripcionPago.value =
@@ -793,6 +794,8 @@
             guardando
             ||
             !pedidoActual
+            ||
+            pedidoActual.estadoPedido === 'CANCELADO'
         ) {
 
             return;
@@ -1356,4 +1359,4 @@
         );
     }
 
-})();   
+})();

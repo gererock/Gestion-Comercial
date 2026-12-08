@@ -28,6 +28,7 @@
     const contenedorPedidos = document.getElementById('contenedorPedidos');
 
     let temporizadorBusqueda = null;
+    let versionConsulta = 0;
 
     iniciar();
 
@@ -140,6 +141,7 @@
     }
 
     async function cargarPedidos() {
+        const version = ++versionConsulta;
 
         ocultarMensaje();
 
@@ -167,10 +169,11 @@
 
             const pedidos = await response.json();
 
-            renderizarPedidos(pedidos);
+            if (version === versionConsulta) renderizarPedidos(pedidos);
 
         } catch (error) {
 
+            if (version !== versionConsulta) return;
             mostrarError(
                 error.message
                 || 'No se pudieron cargar los pedidos pendientes.'
@@ -178,7 +181,7 @@
 
         } finally {
 
-            cargando.classList.add('oculto');
+            if (version === versionConsulta) cargando.classList.add('oculto');
         }
     }
 

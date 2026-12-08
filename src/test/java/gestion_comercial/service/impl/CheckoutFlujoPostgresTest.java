@@ -293,12 +293,12 @@ class CheckoutFlujoPostgresTest {
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
             var idsVisibles = new java.util.HashSet<Integer>();
             bandeja.forEach(item -> {
-                assertEquals("PENDIENTE_APROBACION", item.path("estadoPedido").asText());
-                idsVisibles.add(item.path("idPedido").asInt());
+                assertFalse(java.util.Set.of("ENTREGADO", "CANCELADO").contains(item.path("estadoPedido").asText()));
+                assertTrue(idsVisibles.add(item.path("idPedido").asInt()));
             });
-            assertTrue(idsVisibles.contains(pendiente));
+            assertTrue(idsVisibles.containsAll(ids.subList(0, 6)));
             assertFalse(idsVisibles.contains(local));
-            assertTrue(ids.stream().skip(1).noneMatch(idsVisibles::contains));
+            assertTrue(ids.stream().skip(6).noneMatch(idsVisibles::contains));
 
             mvc.perform(get(ruta + "/pendientes").param("busqueda", filtro).header("Authorization", token))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
@@ -314,6 +314,14 @@ class CheckoutFlujoPostgresTest {
             for (int i = 0; i < ids.size(); i++) {
                 mvc.perform(get(ruta + "/" + ids.get(i)).header("Authorization", token))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.estadoPedido").value(estados[i]));
+                if (i < 6) {
+                    String numero = sql.queryForObject("select numero_pedido from pedidos where id_pedido=?", String.class, ids.get(i));
+                    mvc.perform(get(ruta + "/pendientes").header("Authorization", token)
+                                    .param("busqueda", numero).param("estadoPedido", estados[i])
+                                    .param("medioEntrega", "ENVIO").param("estadoPago", "PENDIENTE"))
+                            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                            .andExpect(jsonPath("$[0].idPedido").value(ids.get(i)));
+                }
             }
             for (int id : new int[]{local, Integer.MAX_VALUE}) {
                 mvc.perform(get(ruta + "/" + id).header("Authorization", token)).andExpect(status().isNotFound());
@@ -479,6 +487,10 @@ class CheckoutFlujoPostgresTest {
             cambiar(url + "/aprobar", operador, null, 409);
             cambiar(url + "/estado", operador, "{\"estadoPedido\":\"ENTREGADO\"}", 409);
             cambiar(url + "/pago", operador, "{\"estadoPago\":\"PAGADO\"}", 409);
+            cambiar(url + "/pago", operador, "{\"estadoPago\":\"PENDIENTE\",\"descripcionPago\":\"Cambio no permitido\"}", 409);
+            mvc.perform(get(url + "/pago").header("Authorization", operador)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estadoPago").value("PENDIENTE"))
+                    .andExpect(jsonPath("$.descripcionPago").isEmpty());
             em.flush();
             assertEquals("LIBERADA", estadoReservaGestion(cancelable));
             assertEquals(5, sql.queryForObject("select stock_actual from productos where id_producto=?", Integer.class, otro.getIdProducto()));

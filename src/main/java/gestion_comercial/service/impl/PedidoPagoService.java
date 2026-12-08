@@ -39,8 +39,8 @@ public class PedidoPagoService implements IPedidoPagoService {
         if (nuevoEstado == null) {
             throw new EstadoPagoPedidoInvalidoException("El estado de pago es obligatorio");
         }
-        if (pedido.getEstadoPedido() == EstadoPedido.CANCELADO && nuevoEstado == EstadoPago.PAGADO) {
-            throw new EstadoPagoPedidoInvalidoException("No se puede marcar como pagado un pedido cancelado");
+        if (pedido.getEstadoPedido() == EstadoPedido.CANCELADO) {
+            throw new EstadoPagoPedidoInvalidoException("No se puede modificar el pago de un pedido cancelado");
         }
 
         String descripcion = nuevoEstado == EstadoPago.PENDIENTE

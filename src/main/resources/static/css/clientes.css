@@ -209,6 +209,7 @@ a {
     grid-template-columns:
         minmax(0, 1fr)
         auto
+        auto
         auto;
 
     align-items: end;
@@ -227,7 +228,8 @@ a {
 }
 
 
-.campo-busqueda input {
+.campo-busqueda input,
+.campo-busqueda select {
     width: 100%;
     min-height: 42px;
 
@@ -240,7 +242,8 @@ a {
 }
 
 
-.campo-busqueda input:focus {
+.campo-busqueda input:focus,
+.campo-busqueda select:focus {
     border-color: var(--primary);
 
     box-shadow:

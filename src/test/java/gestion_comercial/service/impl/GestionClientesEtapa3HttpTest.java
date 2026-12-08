@@ -76,6 +76,25 @@ class GestionClientesEtapa3HttpTest {
     }
 
     @Test
+    void combinaBusquedaYEstadoSinCambiarPermisos() throws Exception {
+        String nombre = "Filtro-" + UUID.randomUUID();
+        sql.update("insert into clientes(nombre, estado) values (?, true), (?, false)", nombre, nombre);
+        String consulta = "/api/vendedor/clientes";
+        for (String rol : new String[]{"ADMINISTRADOR", "VENDEDOR"}) {
+            String token = token(rol);
+            enviar(get(consulta).param("busqueda", nombre), token, null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+            for (boolean activo : new boolean[]{true, false}) {
+                enviar(get(consulta).param("busqueda", nombre).param("estado", Boolean.toString(activo)), token, null)
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                        .andExpect(jsonPath("$[0].estado").value(activo));
+            }
+        }
+        enviar(get(consulta).param("estado", "false"), token("CLIENTE"), null).andExpect(status().isForbidden());
+        enviar(put(CLIENTES + "/1"), token("VENDEDOR"), CON_VALIDOS).andExpect(status().isForbidden());
+    }
+
+    @Test
     void editaSinPisarLaFichaLegadaNiLaAsociacion() throws Exception {
         String admin = token("ADMINISTRADOR");
         int id = id(enviar(post(CLIENTES), admin, CON_VALIDOS).andExpect(status().isCreated()), "idCliente");

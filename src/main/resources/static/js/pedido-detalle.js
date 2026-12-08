@@ -103,6 +103,7 @@
     function configurarAcciones(pedido) {
         const pendiente = pedido.estadoPedido === 'PENDIENTE_APROBACION';
         accionesPedido.classList.toggle('oculto', !pendiente);
+        document.getElementById('gestionarPago').classList.toggle('oculto', pedido.estadoPedido === 'CANCELADO');
 
         const siguienteEstado = obtenerSiguienteEstado(pedido);
         gestionEstadoPedido.classList.toggle('oculto', !siguienteEstado);

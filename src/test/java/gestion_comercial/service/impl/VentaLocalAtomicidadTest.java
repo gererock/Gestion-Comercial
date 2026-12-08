@@ -34,7 +34,7 @@ class VentaLocalAtomicidadTest {
     }
 
     private VentaLocalRequest request(Producto p, int cantidad) {
-        return new VentaLocalRequest(List.of(new VentaLocalRequest.Item(p.getIdProducto(), cantidad)), UUID.randomUUID(), null, medios.findByActivoOrderByNombreAsc(true).getFirst().getIdMedioPago(), EstadoPago.PENDIENTE, "Abona al retirar");
+        return new VentaLocalRequest(List.of(new VentaLocalRequest.Item(p.getIdProducto(), cantidad)), UUID.randomUUID(), null, medios.findByActivoOrderByNombreAsc(true).getFirst().getIdMedioPago(), EstadoPago.PAGADO, null);
     }
 
     private void limpiar(Producto p) {
@@ -57,7 +57,7 @@ class VentaLocalAtomicidadTest {
                         m.getProducto().getIdProducto().equals(b.getIdProducto())));
         try {
             var req = new VentaLocalRequest(List.of(new VentaLocalRequest.Item(a.getIdProducto(), 2),
-                    new VentaLocalRequest.Item(b.getIdProducto(), 3)), UUID.randomUUID(), null, medios.findByActivoOrderByNombreAsc(true).getFirst().getIdMedioPago(), EstadoPago.PENDIENTE, "Abona al retirar");
+                    new VentaLocalRequest.Item(b.getIdProducto(), 3)), UUID.randomUUID(), null, medios.findByActivoOrderByNombreAsc(true).getFirst().getIdMedioPago(), EstadoPago.PAGADO, null);
             assertThrows(IllegalStateException.class, () -> servicio.confirmar("vendedor@gestion.local", req));
             assertEquals(pedidosAntes, jdbc.queryForObject("select count(*) from pedidos", Long.class));
             assertEquals(10, productos.findById(a.getIdProducto()).orElseThrow().getStockActual());

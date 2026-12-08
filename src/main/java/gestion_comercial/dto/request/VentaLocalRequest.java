@@ -9,7 +9,7 @@ public record VentaLocalRequest(
  @NotNull UUID claveOperacion,
  @Positive Integer idCliente,
  @NotNull @Positive Integer idMedioPago,
- @NotNull EstadoPago estadoPago,
+ EstadoPago estadoPago,
  String descripcionPago
 ) {
  public record Item(@NotNull @Positive Integer idProducto, @NotNull @Positive Integer cantidad) {}

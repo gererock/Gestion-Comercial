@@ -79,9 +79,7 @@ $('confirmar').onclick = async () => {
    items: [...lineas].map(([idProducto, linea]) => ({ idProducto, cantidad: Number(linea.cantidad) })),
    claveOperacion: crypto.randomUUID(),
    idCliente: clienteSeleccionado?.idCliente ?? null,
-   idMedioPago: Number($('medioPago').value),
-   estadoPago: $('estadoPago').value,
-   descripcionPago: $('descripcionPago').value.trim() || null
+   idMedioPago: Number($('medioPago').value)
   };
  }
 
@@ -130,7 +128,6 @@ function mostrarComprobante(venta) {
  $('clienteFinal').textContent = venta.cliente
   ? 'Cliente: ' + [venta.cliente.nombre, venta.cliente.apellido].filter(Boolean).join(' ') : 'Consumidor final';
  $('pagoFinal').textContent = 'Medio: ' + venta.medioPago.nombre + ' · Estado: ' + venta.estadoPago;
- $('descripcionPagoFinal').textContent = venta.descripcionPago || '';
 
  $('totalFinal').textContent = 'Total confirmado: ' + moneda(venta.total);
 }
@@ -215,14 +212,12 @@ $('busquedaClientes').onsubmit=async event=>{
   }
  }catch(error){if(version===versionClientes){$('resultadosClientes').replaceChildren();$('estadoClientes').textContent=error.message;}}
 };
-function pagoValido(){return mediosDisponibles&&entero($('medioPago').value)&&['PAGADO','PENDIENTE'].includes($('estadoPago').value)&&($('estadoPago').value!=='PENDIENTE'||/[\p{L}\p{N}]/u.test($('descripcionPago').value.trim()));}
+function pagoValido(){return mediosDisponibles&&entero($('medioPago').value);}
 function actualizarPago(){
- for(const id of ['medioPago','estadoPago','descripcionPago'])$(id).disabled=bloquear()||(id==='medioPago'&&!mediosDisponibles);
- const obligatorio=$('estadoPago').value==='PENDIENTE';$('descripcionPago').required=obligatorio;
- $('labelDescripcionPago').textContent='Descripción de pago ('+(obligatorio?'obligatoria':'opcional')+')';
+ $('medioPago').disabled=bloquear()||!mediosDisponibles;
  $('recargarMedios').disabled=bloquear();
 }
-function reiniciarPago(){$('medioPago').value='';$('estadoPago').value='';$('descripcionPago').value='';}
+function reiniciarPago(){$('medioPago').value='';}
 async function cargarMedios(){
  mediosDisponibles=false;$('estadoMedios').textContent='Cargando medios de pago…';$('recargarMedios').hidden=true;
  $('medioPago').replaceChildren(nodo('option','Seleccioná un medio'));$('medioPago').firstChild.value='';actualizar();
@@ -232,7 +227,7 @@ async function cargarMedios(){
  $('recargarMedios').hidden=mediosDisponibles;
  }catch(e){$('estadoMedios').textContent=e.message;$('recargarMedios').hidden=false;}finally{actualizar();}
 }
-for(const id of ['medioPago','estadoPago','descripcionPago'])$(id).addEventListener('input',()=>{actualizarPago();actualizarResumen();});
+$('medioPago').addEventListener('change', actualizarResumen);
 $('recargarMedios').onclick=cargarMedios;
 actualizar();cargarMedios();
 })();
