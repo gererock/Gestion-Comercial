@@ -177,6 +177,7 @@ class PedidoConfirmacionIdempotenciaHttpTest {
         List<String> antes = snapshot();
         var repetida = online(a, clave);
         assertEquals(201, repetida.statusCode(), repetida.body());
+        assertEquals(original.body(), repetida.body());
         Integer id = jdbc.queryForObject("select id_pedido from pedidos where clave_confirmacion=?", Integer.class, clave);
         assertTrue(original.body().contains("\"idPedido\":" + id + ","));
         assertTrue(repetida.body().contains("\"idPedido\":" + id + ","));

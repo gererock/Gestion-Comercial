@@ -8,6 +8,7 @@ import gestion_comercial.entity.*;
 import gestion_comercial.exception.PedidoConfirmacionException;
 import gestion_comercial.repository.*;
 import gestion_comercial.service.interfaces.IConfiguracionComercioService;
+import jakarta.persistence.EntityManager;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ public class PedidoConfirmacionService {
     private final ReservaStockRepository reservaRepository;
     private final MovimientoStockRepository movimientoRepository;
     private final IConfiguracionComercioService configuracionService;
+    private final EntityManager entityManager;
 
 
 
@@ -43,7 +45,8 @@ public class PedidoConfirmacionService {
             DetallePedidoRepository detalleRepository,
             ReservaStockRepository reservaRepository,
             MovimientoStockRepository movimientoRepository,
-            IConfiguracionComercioService configuracionService
+            IConfiguracionComercioService configuracionService,
+            EntityManager entityManager
     ) {
         this.pedidoRepository = pedidoRepository;
         this.clienteRepository = clienteRepository;
@@ -54,6 +57,7 @@ public class PedidoConfirmacionService {
         this.reservaRepository = reservaRepository;
         this.movimientoRepository = movimientoRepository;
         this.configuracionService = configuracionService;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -290,7 +294,9 @@ public class PedidoConfirmacionService {
             movimientoRepository.save(movimiento);
         }
 
-        // Al hacer commit se guardará todo junto o nada.
+        // Recuperar la precisión y escala persistidas antes de construir la respuesta.
+        entityManager.flush();
+        entityManager.refresh(pedido);
         return respuesta(pedido);
     }
 
