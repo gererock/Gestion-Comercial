@@ -91,7 +91,7 @@
         if (!respuesta) throw new Error('Tu sesión ya no está disponible.');
         if (!respuesta.ok) {
             if (respuesta.status === 401) throw new Error('Tu sesión venció.');
-            throw new Error('No se pudo validar el checkout. Volvé al paso anterior e intentá nuevamente.');
+            throw new Error('No pudimos revisar los datos de tu compra. Volvé al paso anterior e intentá nuevamente.');
         }
         return respuesta.json();
     }
@@ -146,7 +146,8 @@
             ? '/cliente/checkout-direccion.html' : '/cliente/checkout-entrega.html';
 
         try {
-            const medio = await consultar(`/api/cliente/medios-pago/${idMedioPago}`);
+            const medio = await consultar(`/api/cliente/medios-pago/${idMedioPago}`)
+                .catch(() => { throw new Error('No pudimos validar el medio de pago. Podés elegir otro.'); });
             if (Number(medio.idMedioPago) !== idMedioPago || medio.activo !== true) {
                 throw new Error('El medio de pago seleccionado ya no está disponible.');
             }
@@ -166,7 +167,8 @@
                 medioEntrega,
                 idDireccionEnvio,
                 nombreMedioPago: medio.nombre,
-                direccion
+                direccion,
+                cotizacion: intentoIncierto ? null : await ResumenCompra.cotizar(carrito.carrito)
             };
             renderizar();
             elementos.contenido.classList.remove('hidden');
@@ -180,7 +182,7 @@
 
     function renderizar() {
         elementos.listaProductos.replaceChildren();
-        for (const item of datos.carrito) {
+        for (const item of datos.cotizacion?.lineas ?? datos.carrito) {
             const fila = document.createElement('div');
             fila.className = 'product';
             const info = document.createElement('div');
@@ -188,20 +190,24 @@
             nombre.textContent = String(item.nombre || `Producto #${item.idProducto}`);
             const cantidad = document.createElement('span');
             cantidad.className = 'product-meta';
-            cantidad.textContent = `Cantidad: ${item.cantidad} · Precio estimado: ${dinero(item.precioUnitario ?? item.precioBase)}`;
+            const unitario = item.unitario == null ? dinero(item.precioUnitario ?? item.precioBase) : ResumenCompra.moneda(item.unitario);
+            const descuento = item.original > item.unitario
+                ? ' (' + item.descuento + '% de descuento sobre ' + ResumenCompra.moneda(item.original) + ')' : '';
+            cantidad.textContent = item.cantidad + ' × ' + unitario + descuento;
             info.append(nombre, cantidad);
             const importe = document.createElement('span');
             importe.className = 'product-price';
-            importe.textContent = dinero(item.subtotal ?? (Number(item.precioUnitario) * Number(item.cantidad)));
+            importe.textContent = item.importe != null ? ResumenCompra.moneda(item.importe) : dinero(item.subtotal ?? (Number(item.precioUnitario) * Number(item.cantidad)));
             fila.append(info, importe);
             elementos.listaProductos.append(fila);
         }
         elementos.cantidadProductos.textContent = String(Carrito.obtenerCantidadTotal());
-        elementos.subtotalEstimado.textContent = dinero(Carrito.obtenerSubtotal());
+        elementos.subtotalEstimado.textContent = datos.cotizacion
+            ? ResumenCompra.moneda(datos.cotizacion.total) : dinero(Carrito.obtenerSubtotal());
         elementos.medioPago.textContent = datos.nombreMedioPago;
         elementos.medioEntrega.textContent = datos.medioEntrega === 'ENVIO' ? 'Envío a domicilio' : 'Retiro en local';
         elementos.direccionEntrega.textContent = datos.direccion
-            ? `${datos.direccion.calle} ${datos.direccion.numero}${datos.direccion.pisoDepartamento ? ', ' + datos.direccion.pisoDepartamento : ''} — ${String(datos.direccion.localidad).replaceAll('_', ' ')}`
+            ? `${datos.direccion.calle} ${datos.direccion.numero}${datos.direccion.pisoDepartamento ? ', ' + datos.direccion.pisoDepartamento : ''} — ${({ VILLA_MARIA: 'Villa María', VILLA_NUEVA: 'Villa Nueva' }[datos.direccion.localidad] || '')}`
             : 'No requiere dirección';
     }
 
@@ -218,7 +224,7 @@
     async function mensajeApi(respuesta) {
         // Nunca mostrar detalles internos de un error de servidor.
         if (respuesta.status >= 500) {
-            return 'Hubo un problema del servidor. No podemos confirmar si el pedido se registró. Reintentá sin cambiar el carrito.';
+            return 'No pudimos comprobar si el pedido se registró. Reintentá sin cambiar el carrito.';
         }
         try {
             const body = await respuesta.json();
@@ -267,7 +273,17 @@
         elementos.observaciones.readOnly = true;
         elementos.confirmarPedido.textContent = 'Confirmando…';
         let respuesta;
+        let solicitudEnviada = false;
         try {
+            if (!intentoIncierto) {
+                const cotizacion = await ResumenCompra.cotizar(actual.carrito);
+                if (JSON.stringify(cotizacion) !== JSON.stringify(datos.cotizacion)) {
+                    datos.cotizacion = cotizacion;
+                    renderizar();
+                    throw new Error('Cambiaron los precios o las ofertas. Revisá el nuevo total antes de confirmar.');
+                }
+            }
+            solicitudEnviada = true;
             respuesta = await Auth.fetchAutenticado('/api/cliente/pedidos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -286,7 +302,7 @@
             if (!resultado || !idPositivo(resultado.idPedido) || !resultado.numeroPedido) {
                 intentoIncierto = true;
                 sessionStorage.setItem(KEY_INCIERTO, '1');
-                throw new Error('El servidor respondió sin los datos del pedido. Reintentá sin cambiar el carrito.');
+                throw new Error('No pudimos comprobar si el pedido se registró. Reintentá sin cambiar el carrito.');
             }
             // Solo el servidor confirma la creación. Recién ahora vaciar.
             Carrito.vaciarCarrito();
@@ -294,13 +310,13 @@
             elementos.pasoConfirmacion.classList.add('hidden');
             elementos.resultadoExitoso.classList.remove('hidden');
             elementos.numeroConfirmado.textContent = resultado.numeroPedido;
-            elementos.pagoConfirmado.textContent = resultado.estadoPago === 'PENDIENTE' ? 'Pendiente' : String(resultado.estadoPago);
+            elementos.pagoConfirmado.textContent = ({ PENDIENTE: 'Pendiente', PAGADO: 'Pagado', ANULADO: 'Anulado' }[resultado.estadoPago] || 'Consultar en Mis pedidos');
             elementos.totalConfirmado.textContent = dinero(resultado.total);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (error) {
             // Para fallos que podrían haber ocurrido después de registrar el pedido,
             // mantener clave, carrito y observaciones para reintentar la misma compra.
-            if (!respuesta || respuesta.ok) {
+            if (solicitudEnviada && (!respuesta || respuesta.ok)) {
                 intentoIncierto = true;
                 sessionStorage.setItem(KEY_INCIERTO, '1');
             }

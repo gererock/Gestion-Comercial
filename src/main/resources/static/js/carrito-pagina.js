@@ -428,6 +428,7 @@
                 item.cantidad
             );
 
+        quantityInput.setAttribute('aria-label', `Cantidad de ${item.nombre}`);
 
         quantityInput.max =
             String(

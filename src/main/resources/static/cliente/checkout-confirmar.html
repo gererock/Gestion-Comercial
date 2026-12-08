@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirmar pedido | Todo Descartables</title>
   <link rel="stylesheet" href="/css/checkout-confirmar.css">
+    <link rel="icon" href="/img/institucional/logo-td.webp" type="image/webp">
+    <link rel="stylesheet" href="/css/tienda.css">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="/" class="brand"><span class="brand-mark">TD</span> Todo Descartables</a>
+      <a href="/" class="brand"><img class="brand-mark tienda-marca" src="/img/institucional/logo-td.webp" width="40" height="40" alt=""> Todo Descartables</a>
       <div class="account"><span id="nombreUsuario">Cliente</span><button id="cerrarSesion" type="button" class="text-button">Cerrar sesión</button></div>
     </div>
   </header>
@@ -18,7 +20,7 @@
     <div id="pasoConfirmacion">
       <div class="heading">
         <div>
-          <p class="eyebrow">Último paso del checkout</p>
+          <p class="eyebrow">Finalizar compra</p>
           <h1>Revisá tu pedido</h1>
           <p class="muted">Verificá los productos y la entrega antes de confirmar la compra.</p>
         </div>
@@ -27,7 +29,7 @@
       </div>
 
       <div id="mensaje" class="message hidden" role="alert" aria-live="polite"></div>
-      <div id="cargando" class="panel loading" role="status">Validando medio de pago y dirección…</div>
+      <div id="cargando" class="panel loading" role="status">Revisamos los productos y los datos del pedido…</div>
 
       <div id="contenido" class="layout hidden">
         <div class="left">
@@ -37,11 +39,11 @@
           </section>
 
           <section class="panel">
-            <h2>Entrega y pago</h2>
+            <h2>Pago y entrega</h2>
             <dl class="details">
+              <div><dt>Medio de pago</dt><dd id="medioPago">—</dd></div>
               <div><dt>Modalidad</dt><dd id="medioEntrega">—</dd></div>
               <div><dt>Dirección</dt><dd id="direccionEntrega">—</dd></div>
-              <div><dt>Medio de pago</dt><dd id="medioPago">—</dd></div>
             </dl>
             <div class="edit-links">
               <a href="/cliente/checkout-entrega.html">Cambiar entrega</a>
@@ -58,10 +60,8 @@
         <aside class="panel summary">
           <h2>Resumen</h2>
           <div class="summary-row"><span>Unidades</span><strong id="cantidadProductos">0</strong></div>
-          <div class="summary-row"><span>Subtotal estimado del carrito</span><strong id="subtotalEstimado">$0</strong></div>
-          <p class="hint">El servidor verifica los precios, las ofertas y el stock al confirmar. Si no alcanza el mínimo de envío, se te informará antes de crear el pedido.</p>
+          <div class="summary-row"><span>Total de tu pedido</span><strong id="subtotalEstimado">$0</strong></div>
           <button type="button" id="confirmarPedido" class="primary-button" disabled>Confirmar pedido</button>
-          <p class="safe-note">No se crea ningún pedido hasta que presiones Confirmar pedido.</p>
         </aside>
       </div>
     </div>
@@ -81,6 +81,7 @@
   <script src="/js/auth.js"></script>
   <script src="/js/carrito.js"></script>
   <script src="/js/experiencia.js" data-mensajes="#mensaje, #resultadoExitoso"></script>
+  <script src="/js/checkout-resumen.js"></script>
   <script src="/js/checkout-confirmar.js"></script>
 </body>
 </html>

@@ -282,7 +282,7 @@
             ) {
 
                 throw new Error(
-                    'La respuesta del servidor no es válida.'
+                    'No pudimos consultar los medios de pago.'
                 );
             }
 

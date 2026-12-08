@@ -15,7 +15,11 @@ public record CatalogoItemResponse(
 
         Boolean disponible,
 
-        Integer stockDisponible
+        Integer stockDisponible,
+
+        BigDecimal precioOriginal,
+
+        BigDecimal porcentajeDescuentoOferta
 
 ) {
 }

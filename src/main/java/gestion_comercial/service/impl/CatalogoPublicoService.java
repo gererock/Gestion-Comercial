@@ -250,7 +250,9 @@ public class CatalogoPublicoService
 
                 return new CatalogoItemResponse(
                                 producto.getIdProducto(), producto.getNombre(), imagenUrl,
-                                precio, disponible, producto.getStockActual());
+                                precio, disponible, producto.getStockActual(),
+                                precioOferta == null ? null : producto.getPrecioVenta(),
+                                precioOferta == null ? null : producto.getPorcentajeDescuentoOferta());
         }
 
         // =========================================

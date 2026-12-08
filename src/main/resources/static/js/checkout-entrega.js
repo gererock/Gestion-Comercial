@@ -1,951 +1,149 @@
 (() => {
-
     'use strict';
 
+    if (!Auth.requerirRol('CLIENTE')) return;
 
-    const API_CONFIGURACION_ENVIO =
-        '/api/public/configuracion-comercio/envio';
-
-
-    const CLAVE_MEDIO_PAGO =
-        'checkout_medio_pago_id';
-
-
-    const CLAVE_ENTREGA =
-        'checkout_medio_entrega';
-
-
-    const CLAVE_DIRECCION =
-        'checkout_direccion_envio_id';
-
-
-    // =========================================
-    // SEGURIDAD
-    // =========================================
-
-    if (
-        !Auth.requerirRol(
-            'CLIENTE'
-        )
-    ) {
-
-        return;
-    }
-
-
-    // =========================================
-    // ELEMENTOS
-    // =========================================
-
-    const userName =
-        document.getElementById(
-            'checkout-user-name'
-        );
-
-
-    const logoutButton =
-        document.getElementById(
-            'checkout-logout'
-        );
-
-
-    const form =
-        document.getElementById(
-            'delivery-form'
-        );
-
-
-    const options =
-        document.querySelectorAll(
-            'input[name="medioEntrega"]'
-        );
-
-
-    const radioEnvio =
-        document.querySelector(
-            'input[name="medioEntrega"][value="ENVIO"]'
-        );
-
-
-    const opcionEnvio =
-        document.getElementById(
-            'delivery-shipping-option'
-        );
-
-
-    const shippingStatus =
-        document.getElementById(
-            'shipping-status'
-        );
-
-
-    const continueButton =
-        document.getElementById(
-            'delivery-continue'
-        );
-
-
-    const message =
-        document.getElementById(
-            'checkout-message'
-        );
-
-
-    const deliverySummary =
-        document.getElementById(
-            'checkout-delivery-summary'
-        );
-
-
-    const productCount =
-        document.getElementById(
-            'checkout-product-count'
-        );
-
-
-    const total =
-        document.getElementById(
-            'checkout-total'
-        );
-
-
-    // =========================================
-    // ESTADO
-    // =========================================
-
-    let configuracionEnvio =
-        null;
-
-
-    let procesando =
-        false;
-
-
-    // =========================================
-    // INICIO
-    // =========================================
+    const PAGO = 'checkout_medio_pago_id';
+    const ENTREGA = 'checkout_medio_entrega';
+    const DIRECCION = 'checkout_direccion_envio_id';
+    const $ = id => document.getElementById(id);
+    const form = $('delivery-form');
+    const envio = form.querySelector('[value="ENVIO"]');
+    const continuar = $('delivery-continue');
+    const reintentar = $('reintentar-envio');
+    const estado = $('shipping-status');
+    const aviso = $('checkout-message');
+    const idPago = Number(sessionStorage.getItem(PAGO));
+    let verificando = false;
 
     iniciar();
 
-
-    async function iniciar() {
-
-        configurarUsuario();
-
-        configurarResumen();
-
-        configurarEventos();
-
-
-        const carrito =
-            Carrito.obtenerCarrito();
-
-
-        if (
-            carrito.length === 0
-        ) {
-
-            window.location.href =
-                '/carrito/index.html';
-
-
+    function iniciar() {
+        $('checkout-user-name').textContent = Auth.obtenerUsuario()?.nombre || 'Cliente';
+        $('checkout-logout').addEventListener('click', Auth.cerrarSesion);
+        if (!Carrito.obtenerCarrito().length) {
+            window.location.replace('/carrito/index.html');
+            return;
+        }
+        if (!Number.isSafeInteger(idPago) || idPago <= 0) {
+            window.location.replace('/cliente/checkout-medio-pago.html');
             return;
         }
 
-
-        const idMedioPago =
-            Number(
-                sessionStorage.getItem(
-                    CLAVE_MEDIO_PAGO
-                )
-            );
-
-
-        if (
-            !Number.isInteger(
-                idMedioPago
-            )
-            ||
-            idMedioPago <= 0
-        ) {
-
-            window.location.href =
-                '/cliente/checkout-medio-pago.html';
-
-
-            return;
+        $('checkout-product-count').textContent = Carrito.obtenerCantidadTotal();
+        const guardado = sessionStorage.getItem(ENTREGA);
+        for (const radio of form.elements.medioEntrega) {
+            radio.checked = radio.value === guardado;
+            radio.addEventListener('change', () => seleccionar(radio.value));
         }
+        actualizarSeleccion();
+        reintentar.addEventListener('click', verificarEnvio);
+        form.addEventListener('submit', avanzar);
+        mostrarMedioPago();
+        verificarEnvio();
+    }
 
-
-        bloquearEnvio(
-            'Verificando monto mínimo y localidades habilitadas...',
-            false
-        );
-
-
+    async function mostrarMedioPago() {
+        const resumen = $('checkout-payment-summary');
         try {
-
-            await cargarConfiguracionEnvio();
-
-
-        } catch (error) {
-
-            console.error(
-                'Error al cargar configuración de envío:',
-                error
-            );
-
-
-            bloquearEnvio(
-                'No pudimos verificar las condiciones de envío. Podés elegir retiro en el local.',
-                true
-            );
-
-
-            mostrarMensaje(
-                'No pudimos consultar la configuración de envío.',
-                'error'
-            );
-        }
-
-
-        restaurarSeleccion();
-    }
-
-
-    // =========================================
-    // USUARIO
-    // =========================================
-
-    function configurarUsuario() {
-
-        const usuario =
-            Auth.obtenerUsuario();
-
-
-        if (
-            usuario
-            &&
-            usuario.nombre
-        ) {
-
-            userName.textContent =
-                usuario.nombre;
+            const respuesta = await Auth.fetchAutenticado(`/api/cliente/medios-pago/${idPago}`);
+            if (!respuesta?.ok) throw new Error();
+            const medio = await respuesta.json();
+            resumen.textContent = medio.activo ? medio.nombre : 'Ya no está disponible';
+        } catch {
+            resumen.textContent = 'No pudimos consultar el medio de pago';
         }
     }
 
-
-    // =========================================
-    // RESUMEN
-    // =========================================
-
-    function configurarResumen() {
-
-        productCount.textContent =
-            String(
-                Carrito.obtenerCantidadTotal()
-            );
-
-
-        total.textContent =
-            formatearPrecio(
-                Carrito.obtenerSubtotal()
-            );
+    function seleccionar(valor) {
+        sessionStorage.setItem(ENTREGA, valor);
+        if (valor !== 'ENVIO') sessionStorage.removeItem(DIRECCION);
+        aviso.classList.add('hidden');
+        actualizarSeleccion();
     }
 
-
-    // =========================================
-    // EVENTOS
-    // =========================================
-
-    function configurarEventos() {
-
-        logoutButton.addEventListener(
-            'click',
-            Auth.cerrarSesion
-        );
-
-
-        form.addEventListener(
-            'submit',
-            continuar
-        );
-
-
-        options.forEach(
-            option => {
-
-                option.addEventListener(
-                    'change',
-                    () => {
-
-                        seleccionarEntrega(
-                            option.value
-                        );
-                    }
-                );
-            }
-        );
+    function actualizarSeleccion() {
+        for (const radio of form.elements.medioEntrega) {
+            radio.closest('.delivery-option').classList.toggle('is-selected', radio.checked);
+        }
+        const valor = form.elements.medioEntrega.value;
+        $('checkout-delivery-summary').textContent = {
+            RETIRO_LOCAL: 'Retiro en el local',
+            ENVIO: 'Envío a domicilio'
+        }[valor] || 'Sin seleccionar';
     }
 
-
-    // =========================================
-    // CONFIGURACIÓN ENVÍO
-    // =========================================
-
-    async function cargarConfiguracionEnvio() {
-
-        const response =
-            await fetch(
-                API_CONFIGURACION_ENVIO,
-                {
-                    headers: {
-                        'Accept':
-                            'application/json'
-                    }
-                }
-            );
-
-
-        if (
-            !response.ok
-        ) {
-
-            throw new Error(
-                'No se pudo cargar la configuración de envío.'
-            );
-        }
-
-
-        const data =
-            await response.json();
-
-
-        const montoMinimo =
-            Number(
-                data
-                    ?.montoMinimoEnvio
-            );
-
-
-        if (
-            !Number.isFinite(
-                montoMinimo
-            )
-            ||
-            montoMinimo < 0
-            ||
-            typeof data.permiteEnvioVillaMaria
-            !== 'boolean'
-            ||
-            typeof data.permiteEnvioVillaNueva
-            !== 'boolean'
-        ) {
-
-            throw new Error(
-                'La configuración de envío recibida no es válida.'
-            );
-        }
-
-
-        configuracionEnvio =
-            data;
-
-
-        actualizarDisponibilidadEnvio();
-    }
-
-
-    // =========================================
-    // DISPONIBILIDAD ENVÍO
-    // =========================================
-
-    function actualizarDisponibilidadEnvio() {
-
-        if (
-            !configuracionEnvio
-        ) {
-
-            bloquearEnvio(
-                'No pudimos verificar las condiciones de envío.',
-                true
-            );
-
-
-            return false;
-        }
-
-
-        const montoMinimo =
-            Number(
-                configuracionEnvio
-                    .montoMinimoEnvio
-            );
-
-
-        const villaMaria =
-            configuracionEnvio
-                .permiteEnvioVillaMaria
-            ===
-            true;
-
-
-        const villaNueva =
-            configuracionEnvio
-                .permiteEnvioVillaNueva
-            ===
-            true;
-
-
-        if (
-            !villaMaria
-            &&
-            !villaNueva
-        ) {
-
-            bloquearEnvio(
-                'El comercio no tiene localidades habilitadas para envío en este momento.',
-                true
-            );
-
-
-            return false;
-        }
-
-
-        radioEnvio.disabled =
-            false;
-
-
-        opcionEnvio.classList.remove(
-            'is-disabled'
-        );
-
-
-        if (
-            villaMaria
-            &&
-            villaNueva
-        ) {
-
-            shippingStatus.textContent =
-                `Disponible para Villa María y Villa Nueva. Monto mínimo: ${formatearPrecio(montoMinimo)}.`;
-
-
-        } else if (
-            villaMaria
-        ) {
-
-            shippingStatus.textContent =
-                `Disponible para Villa María. Monto mínimo: ${formatearPrecio(montoMinimo)}.`;
-
-
-        } else {
-
-            shippingStatus.textContent =
-                `Disponible para Villa Nueva. Monto mínimo: ${formatearPrecio(montoMinimo)}.`;
-        }
-
-
-        return true;
-    }
-
-
-    function bloquearEnvio(
-        texto,
-        limpiarSeleccion
-    ) {
-
-        radioEnvio.disabled =
-            true;
-
-
-        opcionEnvio.classList.add(
-            'is-disabled'
-        );
-
-
-        shippingStatus.textContent =
-            texto;
-
-
-        if (
-            limpiarSeleccion
-            &&
-            sessionStorage.getItem(
-                CLAVE_ENTREGA
-            )
-            ===
-            'ENVIO'
-        ) {
-
-            sessionStorage.removeItem(
-                CLAVE_ENTREGA
-            );
-
-
-            sessionStorage.removeItem(
-                CLAVE_DIRECCION
-            );
-
-
-            radioEnvio.checked =
-                false;
-
-
-            actualizarSeleccionVisual();
-
-            actualizarResumenEntrega();
-        }
-    }
-
-
-    // =========================================
-    // SELECCIÓN
-    // =========================================
-
-    function seleccionarEntrega(
-        medioEntrega
-    ) {
-
-        if (
-            medioEntrega !== 'RETIRO_LOCAL'
-            &&
-            medioEntrega !== 'ENVIO'
-        ) {
-
-            return;
-        }
-
-
-        if (
-            medioEntrega === 'ENVIO'
-            &&
-            radioEnvio.disabled
-        ) {
-
-            return;
-        }
-
-
-        sessionStorage.setItem(
-            CLAVE_ENTREGA,
-            medioEntrega
-        );
-
-
-        /*
-         * Una dirección de envío deja de corresponder
-         * si el cliente cambia a retiro en el local.
-         */
-
-        if (
-            medioEntrega === 'RETIRO_LOCAL'
-        ) {
-
-            sessionStorage.removeItem(
-                CLAVE_DIRECCION
-            );
-        }
-
-
-        actualizarSeleccionVisual();
-
-        actualizarResumenEntrega();
-
-        ocultarMensaje();
-    }
-
-
-    function restaurarSeleccion() {
-
-        const guardado =
-            sessionStorage.getItem(
-                CLAVE_ENTREGA
-            );
-
-
-        if (
-            guardado !== 'RETIRO_LOCAL'
-            &&
-            guardado !== 'ENVIO'
-        ) {
-
-            sessionStorage.removeItem(
-                CLAVE_ENTREGA
-            );
-
-
-            actualizarSeleccionVisual();
-
-            actualizarResumenEntrega();
-
-
-            return;
-        }
-
-
-        if (
-            guardado === 'ENVIO'
-            &&
-            radioEnvio.disabled
-        ) {
-
-            sessionStorage.removeItem(
-                CLAVE_ENTREGA
-            );
-
-
-            sessionStorage.removeItem(
-                CLAVE_DIRECCION
-            );
-
-
-            actualizarSeleccionVisual();
-
-            actualizarResumenEntrega();
-
-
-            return;
-        }
-
-
-        const input =
-            document.querySelector(
-                `input[name="medioEntrega"][value="${guardado}"]`
-            );
-
-
-        if (
-            input
-        ) {
-
-            input.checked =
-                true;
-        }
-
-
-        actualizarSeleccionVisual();
-
-        actualizarResumenEntrega();
-    }
-
-
-    function actualizarSeleccionVisual() {
-
-        document
-            .querySelectorAll(
-                '.delivery-option'
-            )
-            .forEach(
-                option => {
-
-                    const input =
-                        option.querySelector(
-                            'input[type="radio"]'
-                        );
-
-
-                    option.classList.toggle(
-                        'is-selected',
-                        Boolean(
-                            input
-                            &&
-                            input.checked
-                        )
-                    );
-                }
-            );
-    }
-
-
-    function actualizarResumenEntrega() {
-
-        const medio =
-            sessionStorage.getItem(
-                CLAVE_ENTREGA
-            );
-
-
-        if (
-            medio === 'RETIRO_LOCAL'
-        ) {
-
-            deliverySummary.textContent =
-                'Retiro en el local';
-
-
-            return;
-        }
-
-
-        if (
-            medio === 'ENVIO'
-        ) {
-
-            deliverySummary.textContent =
-                'Envío a domicilio';
-
-
-            return;
-        }
-
-
-        deliverySummary.textContent =
-            'Sin seleccionar';
-    }
-
-
-    // =========================================
-    // CONTINUAR
-    // =========================================
-
-    async function continuar(
-        event
-    ) {
-
-        event.preventDefault();
-
-
-        if (
-            procesando
-        ) {
-
-            return;
-        }
-
-
-        ocultarMensaje();
-
-
-        const seleccionado =
-            form.querySelector(
-                'input[name="medioEntrega"]:checked'
-            );
-
-
-        if (
-            !seleccionado
-        ) {
-
-            mostrarMensaje(
-                'Seleccioná una modalidad de entrega para continuar.',
-                'error'
-            );
-
-
-            return;
-        }
-
-
-        const medioEntrega =
-            seleccionado.value;
-
-
-        if (
-            medioEntrega !== 'RETIRO_LOCAL'
-            &&
-            medioEntrega !== 'ENVIO'
-        ) {
-
-            sessionStorage.removeItem(
-                CLAVE_ENTREGA
-            );
-
-
-            mostrarMensaje(
-                'La modalidad de entrega seleccionada no es válida.',
-                'error'
-            );
-
-
-            return;
-        }
-
-
-        // =====================================
-        // RETIRO EN LOCAL
-        // =====================================
-
-        if (
-            medioEntrega === 'RETIRO_LOCAL'
-        ) {
-
-            sessionStorage.setItem(
-                CLAVE_ENTREGA,
-                'RETIRO_LOCAL'
-            );
-
-
-            sessionStorage.removeItem(
-                CLAVE_DIRECCION
-            );
-
-
-            window.location.href =
-                '/cliente/checkout-confirmar.html';
-
-
-            return;
-        }
-
-
-        // =====================================
-        // ENVÍO
-        // =====================================
-
-        procesando =
-            true;
-
-
-        continueButton.disabled =
-            true;
-
-
-        const textoOriginal =
-            continueButton.textContent;
-
-
-        continueButton.textContent =
-            'Validando envío...';
-
-
+    async function verificarEnvio() {
+        if (verificando) return false;
+        verificando = true;
+        reintentar.hidden = true;
+        envio.disabled = true;
+        estado.textContent = 'Consultando las condiciones de envío…';
         try {
-
-            /*
-             * Volvemos a consultar justo antes
-             * de continuar por si el administrador
-             * cambió monto/localidades.
-             */
-
-            await cargarConfiguracionEnvio();
-
-
-            if (
-                !actualizarDisponibilidadEnvio()
-            ) {
-
-                mostrarMensaje(
-                    'En este momento el pedido no cumple las condiciones para envío.',
-                    'error'
-                );
-
-
-                return;
+            const [respuesta, compra] = await Promise.all([
+                fetch('/api/public/configuracion-comercio/envio', { cache: 'no-store' }),
+                ResumenCompra.cotizar(Carrito.obtenerCarrito())
+            ]);
+            if (!respuesta.ok) throw new Error('No pudimos consultar las condiciones de envío.');
+            const config = await respuesta.json();
+            const minimo = ResumenCompra.centavos(config.montoMinimoEnvio);
+            if (config.montoMinimoEnvio == null || !Number.isSafeInteger(minimo) || minimo < 0 ||
+                typeof config.permiteEnvioVillaMaria !== 'boolean' ||
+                typeof config.permiteEnvioVillaNueva !== 'boolean') {
+                throw new Error('No pudimos consultar las condiciones de envío.');
             }
-
-
-            sessionStorage.setItem(
-                CLAVE_ENTREGA,
-                'ENVIO'
-            );
-
-
-            window.location.href =
-                '/cliente/checkout-direccion.html';
-
-
+            $('checkout-total').textContent = ResumenCompra.moneda(compra.total);
+            const localidades = [
+                config.permiteEnvioVillaMaria && 'Villa María',
+                config.permiteEnvioVillaNueva && 'Villa Nueva'
+            ].filter(Boolean);
+            if (!localidades.length) {
+                estado.textContent = 'El comercio no tiene localidades habilitadas para envío en este momento.';
+            } else if (compra.total < minimo) {
+                estado.textContent = `Te faltan ${ResumenCompra.moneda(minimo - compra.total)} para acceder al envío. Mínimo: ${ResumenCompra.moneda(minimo)}.`;
+            } else {
+                estado.textContent = `Disponible para ${localidades.join(' y ')}. Mínimo: ${ResumenCompra.moneda(minimo)}.`;
+                envio.disabled = false;
+            }
         } catch (error) {
-
-            console.error(
-                'Error al validar envío:',
-                error
-            );
-
-
-            mostrarMensaje(
-                'No pudimos validar las condiciones de envío. Intentá nuevamente.',
-                'error'
-            );
-
-
+            estado.textContent = error instanceof TypeError
+                ? 'No pudimos consultar las condiciones de envío. Podés reintentar o elegir retiro.'
+                : error.message;
+            reintentar.hidden = false;
         } finally {
+            verificando = false;
+            envio.closest('.delivery-option').classList.toggle('is-disabled', envio.disabled);
+            if (envio.disabled && envio.checked) {
+                envio.checked = false;
+                sessionStorage.removeItem(ENTREGA);
+                sessionStorage.removeItem(DIRECCION);
+                actualizarSeleccion();
+            }
+        }
+        return !envio.disabled;
+    }
 
-            procesando =
-                false;
-
-
-            continueButton.disabled =
-                false;
-
-
-            continueButton.textContent =
-                textoOriginal;
+    async function avanzar(event) {
+        event.preventDefault();
+        if (continuar.disabled) return;
+        const valor = form.elements.medioEntrega.value;
+        aviso.classList.add('hidden');
+        if (valor === 'RETIRO_LOCAL') {
+            seleccionar(valor);
+            window.location.href = '/cliente/checkout-confirmar.html';
+        } else if (valor === 'ENVIO' && !verificando) {
+            continuar.disabled = true;
+            try {
+                if (await verificarEnvio() && envio.checked) {
+                    seleccionar(valor);
+                    window.location.href = '/cliente/checkout-direccion.html';
+                }
+            } finally {
+                continuar.disabled = false;
+            }
+        } else if (!valor) {
+            Experiencia.presentarAviso(aviso, 'Seleccioná una modalidad de entrega para continuar.', 'error');
+            aviso.classList.remove('hidden');
         }
     }
-
-
-    // =========================================
-    // MENSAJES
-    // =========================================
-
-    function mostrarMensaje(
-        texto,
-        tipo
-    ) {
-
-        message.textContent =
-            texto;
-
-
-        message.classList.remove(
-            'hidden',
-            'checkout-message--error',
-            'checkout-message--success'
-        );
-
-
-        message.classList.add(
-            tipo === 'success'
-                ? 'checkout-message--success'
-                : 'checkout-message--error'
-        );
-    }
-
-
-    function ocultarMensaje() {
-
-        message.textContent =
-            '';
-
-
-        message.classList.add(
-            'hidden'
-        );
-
-
-        message.classList.remove(
-            'checkout-message--error',
-            'checkout-message--success'
-        );
-    }
-
-
-    // =========================================
-    // FORMATO
-    // =========================================
-
-    function formatearPrecio(
-        valor
-    ) {
-
-        return new Intl.NumberFormat(
-            'es-AR',
-            {
-                style:
-                    'currency',
-
-                currency:
-                    'ARS',
-
-                maximumFractionDigits:
-                    2
-            }
-        ).format(
-            Number(
-                valor
-            )
-        );
-    }
-
 })();

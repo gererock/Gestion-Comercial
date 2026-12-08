@@ -26,6 +26,8 @@
         href="/css/checkout-entrega.css"
     >
 
+    <link rel="icon" href="/img/institucional/logo-td.webp" type="image/webp">
+    <link rel="stylesheet" href="/css/tienda.css">
 </head>
 
 
@@ -41,9 +43,7 @@
             class="checkout-brand"
         >
 
-            <span class="checkout-brand__mark">
-                TD
-            </span>
+            <img class="checkout-brand__mark tienda-marca" src="/img/institucional/logo-td.webp" width="40" height="40" alt="">
 
             <span>
                 Todo Descartables
@@ -203,6 +203,7 @@
                                 <span
                                     id="shipping-status"
                                     class="delivery-option__status"
+                                    role="status"
                                 >
                                     Las condiciones de envío se verificarán
                                     antes de continuar.
@@ -211,10 +212,12 @@
                             </span>
 
                         </label>
-
-
                     </div>
-
+                    <div class="entrega-ayuda">
+                        <button type="button" id="reintentar-envio" class="checkout-secondary-button" hidden>Reintentar consulta</button>
+                        <a href="/carrito/index.html">Volver al carrito</a>
+                        <a href="/catalogo/index.html">Ver catálogo</a>
+                    </div>
 
                     <div class="checkout-actions">
 
@@ -270,7 +273,7 @@
                     </span>
 
                     <strong id="checkout-payment-summary">
-                        Seleccionado
+                        Consultando…
                     </strong>
 
                 </div>
@@ -325,6 +328,7 @@
 <script src="/js/carrito.js"></script>
 
 <script src="/js/experiencia.js" data-mensajes="#checkout-message"></script>
+<script src="/js/checkout-resumen.js"></script>
 <script src="/js/checkout-entrega.js"></script>
 
 

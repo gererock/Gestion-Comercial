@@ -728,19 +728,9 @@
         cantidad
     ) {
 
-        if (
-            hayFiltrosActivos()
-        ) {
-
-            return cantidad === 1
-                ? '1 producto encontrado'
-                : `${cantidad} productos encontrados`;
-        }
-
-
         return cantidad === 1
-            ? '1 producto disponible'
-            : `${cantidad} productos disponibles`;
+            ? '1 producto encontrado'
+            : `${cantidad} productos encontrados`;
 
     }
 
@@ -864,7 +854,20 @@
             'product-card__price';
 
 
-        productPrice.textContent = formatearPrecio(item.precio);
+        if (item.precioOriginal != null && Number(item.porcentajeDescuentoOferta) > 0) {
+            const anterior = document.createElement('del');
+            anterior.className = 'product-card__original-price';
+            anterior.textContent = formatearPrecio(item.precioOriginal);
+            anterior.setAttribute('aria-label', 'Precio original: ' + anterior.textContent);
+            const oferta = document.createElement('span');
+            oferta.className = 'product-card__discount';
+            oferta.textContent = `−${new Intl.NumberFormat('es-AR').format(item.porcentajeDescuentoOferta)} %`;
+            productPrice.append(anterior, oferta);
+        }
+        const precio = document.createElement('span');
+        precio.className = 'product-card__final-price';
+        precio.textContent = formatearPrecio(item.precio);
+        productPrice.append(precio);
 
 
         const availability =

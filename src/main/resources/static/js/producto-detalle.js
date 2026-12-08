@@ -829,7 +829,7 @@
 
 
             mostrarMensajeCarrito(
-                `${item.nombre} se agregó correctamente al carrito.`,
+                item.nombre + ': agregaste ' + cantidad + (cantidad === 1 ? ' unidad' : ' unidades') + ' al carrito.',
                 'success'
             );
 
@@ -850,39 +850,10 @@
     }
 
 
-    function mostrarMensajeCarrito(
-        mensaje,
-        tipo
-    ) {
-
-        cartMessage.textContent =
-            mensaje;
-
-
-        cartMessage.classList.remove(
-            'hidden',
-            'product-cart__message--success',
-            'product-cart__message--error'
-        );
-
-
-        if (
-            tipo === 'success'
-        ) {
-
-            cartMessage.classList.add(
-                'product-cart__message--success'
-            );
-
-
-        } else {
-
-            cartMessage.classList.add(
-                'product-cart__message--error'
-            );
-        }
+    function mostrarMensajeCarrito(mensaje, tipo) {
+        Experiencia.presentarAviso(cartMessage, mensaje, tipo === 'success' ? 'exito' : 'error');
+        cartMessage.classList.remove('hidden');
     }
-
 
     function ocultarMensajeCarrito() {
 

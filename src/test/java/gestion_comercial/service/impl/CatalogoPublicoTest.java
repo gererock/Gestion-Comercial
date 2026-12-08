@@ -37,6 +37,8 @@ class CatalogoPublicoTest {
         grupo.setActivo(true);
         var grande = producto(2, "Vaso grande", "240.00", 0);
         var chico = producto(1, "Vaso chico", "180.00", 4);
+        chico.setEnOferta(true);
+        chico.setPorcentajeDescuentoOferta(new BigDecimal("12.50"));
         grande.setGrupoCatalogo(grupo);
         chico.setGrupoCatalogo(grupo);
         when(productos.buscarPublicablesParaCatalogoFiltrado(EstadoProducto.ACTIVO, "vaso", 3))
@@ -47,11 +49,15 @@ class CatalogoPublicoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].idProducto").value(1))
-                .andExpect(jsonPath("$[0].precio").value(180.0))
+                .andExpect(jsonPath("$[0].precio").value(157.50))
+                .andExpect(jsonPath("$[0].precioOriginal").value(180.0))
+                .andExpect(jsonPath("$[0].porcentajeDescuentoOferta").value(12.5))
                 .andExpect(jsonPath("$[0].stockDisponible").value(4))
                 .andExpect(jsonPath("$[0].disponible").value(true))
                 .andExpect(jsonPath("$[1].idProducto").value(2))
                 .andExpect(jsonPath("$[1].precio").value(240.0))
+                .andExpect(jsonPath("$[1].precioOriginal").doesNotExist())
+                .andExpect(jsonPath("$[1].porcentajeDescuentoOferta").doesNotExist())
                 .andExpect(jsonPath("$[1].stockDisponible").value(0))
                 .andExpect(jsonPath("$[1].disponible").value(false))
                 .andExpect(jsonPath("$[0].idGrupoCatalogo").doesNotExist());

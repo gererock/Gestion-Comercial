@@ -1,80 +1,63 @@
 {
   "nombre": "Todo Descartables",
   "descripcion": "Productos descartables para comercios, emprendimientos y particulares.",
-
-  "sobreNosotros": "Próximamente incorporaremos aquí la información institucional del comercio. Este texto podrá reemplazarse directamente desde el archivo de datos cuando se disponga de la información definitiva.",
-
-  "historia": "Próximamente incorporaremos aquí la historia del comercio. En este espacio se podrá contar cómo comenzó el negocio, su crecimiento y su trayectoria.",
-
+  "sobreNosotros": "En Todo Descartables ofrecemos productos descartables para comercios, emprendimientos y particulares. Podés explorar el catálogo en línea y consultar disponibilidad en cada producto.",
+  "historia": "Estamos en Villa María, Córdoba. Consultá los horarios y las formas de contacto para planificar tu visita al local.",
   "telefono": "3534762157",
   "correo": "marcelobrondolo@hotmail.com",
-
   "direccion": "Bv. Vélez Sarsfield 1475",
   "localidad": "Villa María",
   "provincia": "Córdoba",
-
   "horarios": [
     "LUN a VIE 8:00 a 12:30 - 16:30 a 20:00",
     "SAB 8:00 a 13:00"
   ],
-
   "whatsapp": "5493534762157",
   "whatsappMensaje": "Hola, vi la página de Todo Descartables y quisiera hacer una consulta.",
-
   "instagram": "https://www.instagram.com/tododescartables_/?hl=es-la",
-
   "mapaUrl": "https://www.google.com/maps?q=Bv.%20V%C3%A9lez%20Sarsfield%201475%2C%20Villa%20Mar%C3%ADa%2C%20C%C3%B3rdoba%2C%20Argentina&output=embed",
-
-  "logo": null,
-  "portada": "/img/comercio/portada.jpg",
-  "imagenNosotros": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
-  "imagenesHistoria": [
-  {
-    "imagen": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
-    "descripcion": "Nuestra historia - Foto 1"
-  },
-  {
-    "imagen": "/img/comercio/historia/foto_2_nuestra_historia.jpg",
-    "descripcion": "Nuestra historia - Foto 2"
-  },
-  {
-    "imagen": "/img/comercio/historia/foto_3_nuestra_historia.jpg",
-    "descripcion": "Nuestra historia - Foto 3"
-  }
-  ],
-
+  "logo": "/img/institucional/logo-td.webp",
+  "portada": "/img/institucional/fachada-local.webp",
+  "imagenNosotros": "/img/institucional/interior-local-01.webp",
   "imagenesSecundarias": [
     {
-      "imagen": "/img/comercio/historia/foto_1_nuestra_historia.jpg",
-      "descripcion": "Nuestro comercio"
+      "imagen": "/img/institucional/interior-local-01.webp",
+      "descripcion": "Ilustración del interior con estantes de productos descartables",
+      "ancho": 832,
+      "alto": 1040
     },
     {
-      "imagen": "/img/comercio/historia/foto_2_nuestra_historia.jpg",
-      "descripcion": "Nuestros productos"
+      "imagen": "/img/institucional/interior-local-02.webp",
+      "descripcion": "Ilustración de una exhibición de productos descartables",
+      "ancho": 832,
+      "alto": 1040
     },
     {
-      "imagen": "/img/comercio/historia/foto_3_nuestra_historia.jpg",
-      "descripcion": "Atención a nuestros clientes"
+      "imagen": "/img/institucional/interior-local-03.webp",
+      "descripcion": "Ilustración del sector de atención del comercio",
+      "ancho": 832,
+      "alto": 1040
     }
   ],
-
   "equipo": [
     {
-      "nombre": "Integrante 1",
-      "rol": "Propietario",
-      "imagen": null
+      "imagen": "/img/institucional/integrante-01.webp",
+      "descripcion": "Retrato ilustrativo con indumentaria de Todo Descartables",
+      "ancho": 527,
+      "alto": 560
     },
     {
-      "nombre": "Integrante 2",
-      "rol": "Atención al cliente",
-      "imagen": null
+      "imagen": "/img/institucional/integrante-02.webp",
+      "descripcion": "Retrato ilustrativo con remera de Todo Descartables",
+      "ancho": 420,
+      "alto": 560
     },
     {
-      "nombre": "Integrante 3",
-      "rol": "Ventas",
-      "imagen": null
+      "imagen": "/img/institucional/integrante-03.webp",
+      "descripcion": "Retrato ilustrativo con chomba de Todo Descartables",
+      "ancho": 527,
+      "alto": 560
     }
   ],
-
   "catalogoUrl": "/catalogo/index.html"
 }
