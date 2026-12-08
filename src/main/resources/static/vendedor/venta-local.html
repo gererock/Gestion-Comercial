@@ -1,42 +1,129 @@
 <!doctype html>
-<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Registrar venta local</title><link rel="stylesheet" href="/css/venta-local.css">    <link rel="stylesheet" href="/css/experiencia.css">
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Registrar venta local | Gestión Comercial</title>
+    <link rel="icon" href="/img/institucional/logo-td.webp" type="image/webp">
+    <link rel="stylesheet" href="/css/estado-pago-pedido.css">
+    <link rel="stylesheet" href="/css/paneles.css">
+    <link rel="stylesheet" href="/css/experiencia.css">
+    <link rel="stylesheet" href="/css/venta-local.css">
 </head>
-<body><main><a id="volver" href="/vendedor/index.html">Volver al panel</a><h1>Registrar venta local</h1>
-<div id="formularioVenta">
-<p>Seleccioná los productos vendidos. El stock y los precios se verifican al confirmar.</p>
-<form id="busqueda"><label for="nombre">Nombre del producto</label><input id="nombre" maxlength="120" type="search">
-<label for="idProducto">ID del producto</label><input id="idProducto" inputmode="numeric" pattern="[0-9]+">
-<button>Buscar</button></form><p id="estadoBusqueda" role="status" aria-live="polite"></p>
-<div id="resultados" class="productos"></div><h2>Productos de la venta</h2>
-<p id="vacia">Agregá al menos un producto.</p><div id="lineas" class="productos"></div>
-<section id="seccionCliente" aria-labelledby="tituloCliente">
-<h2 id="tituloCliente">Cliente opcional</h2>
-<div id="clienteSeleccionado" aria-live="polite">Consumidor final</div>
-<div class="acciones"><button id="buscarCliente" type="button" aria-controls="buscadorCliente" aria-expanded="false">Buscar cliente</button>
-<button id="quitarCliente" type="button" hidden>Quitar cliente</button></div>
-<div id="buscadorCliente" hidden>
-<form id="busquedaClientes"><label for="consultaCliente">Nombre, apellido, DNI, teléfono o correo</label>
-<input id="consultaCliente" type="search" maxlength="120" autocomplete="off"><button>Buscar clientes</button></form>
-<p id="estadoClientes" role="status" aria-live="polite"></p><div id="resultadosClientes" class="productos"></div>
-</div></section>
-<section id="seccionPago" aria-labelledby="tituloPago">
-<h2 id="tituloPago">Pago</h2>
-<p id="estadoMedios" role="status" aria-live="polite">Cargando medios de pago…</p>
-<button id="recargarMedios" type="button" hidden>Reintentar carga de medios</button>
-<div class="camposPago"><label for="medioPago">Medio de pago (obligatorio)</label>
-<select id="medioPago" required disabled><option value="">Seleccioná un medio</option></select>
-<p>La venta se registrará como pagada.</p></div></section>
-<h2>Resumen de importes</h2>
-<dl class="resumen"><dt>Subtotal bruto</dt><dd id="subtotalBruto">$ 0,00</dd>
-<dt>Descuento oferta</dt><dd id="descuentoOferta">$ 0,00</dd>
-</dl>
-<p id="total" class="total">Total estimado: $ 0,00</p>
-<div class="acciones"><button id="confirmar" disabled>Confirmar venta</button><button id="cancelar" type="button">Cancelar</button></div>
-</div>
-<p id="mensaje" role="status" aria-live="polite"></p>
-<section id="comprobante" hidden><h2>Venta registrada</h2><p id="numero"></p><div id="detalleFinal"></div>
-<p id="clienteFinal"></p>
-<p id="totalFinal" class="total"></p><p>Entregada</p><p id="pagoFinal"></p><button id="nueva" type="button">Registrar otra venta</button></section>
-</main><script src="/js/auth.js"></script><script src="/js/experiencia.js" data-mensajes="#mensaje"></script>
-<script src="/js/venta-local.js"></script></body></html>
+<body class="panel venta-local">
+    <header class="panel-cabecera">
+        <div class="panel-contenedor panel-cabecera__contenido venta-contenedor">
+            <div class="panel-marca">
+                <img class="venta-logo" src="/img/institucional/logo-td.webp" width="38" height="38" alt="">
+                <span>Todo Descartables</span>
+            </div>
+            <nav class="titulo-pagina venta-regreso" aria-label="Navegación del panel">
+                <a id="volver" class="btn btn-light" href="/vendedor/index.html">← Volver al panel</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="panel-contenedor venta-contenedor">
+        <h1>Registrar venta local</h1>
+        <p class="venta-intro">Buscá productos, ajustá las cantidades y revisá la venta antes de confirmarla.</p>
+
+        <div id="formularioVenta" class="venta-columnas">
+            <section class="venta-tarjeta venta-busqueda" aria-labelledby="tituloBusqueda">
+                <h2 id="tituloBusqueda">Buscar productos</h2>
+                <form id="busqueda" class="venta-form-busqueda">
+                    <div class="venta-campo">
+                        <label for="nombre">Nombre del producto</label>
+                        <input id="nombre" maxlength="120" type="search" autocomplete="off">
+                    </div>
+                    <div class="venta-campo">
+                        <label for="idProducto">ID del producto</label>
+                        <input id="idProducto" inputmode="numeric" pattern="[0-9]+" autocomplete="off">
+                    </div>
+                    <button type="submit">Buscar</button>
+                </form>
+                <p id="estadoBusqueda" class="venta-estado" role="status" aria-live="polite"></p>
+                <div id="resultados" class="productos"></div>
+            </section>
+
+            <section class="venta-tarjeta venta-cuenta" aria-labelledby="tituloVenta">
+                <h2 id="tituloVenta">Venta actual</h2>
+
+                <section id="seccionCliente" class="venta-bloque venta-cliente" aria-labelledby="tituloCliente">
+                    <div class="venta-cliente-cabecera">
+                        <div>
+                            <h3 id="tituloCliente">Cliente</h3>
+                            <div id="clienteSeleccionado" aria-live="polite">Consumidor final</div>
+                        </div>
+                        <div class="acciones">
+                            <button id="buscarCliente" class="venta-secundario" type="button" aria-controls="buscadorCliente" aria-expanded="false">Buscar cliente</button>
+                            <button id="quitarCliente" class="venta-secundario" type="button" hidden>Quitar cliente</button>
+                        </div>
+                    </div>
+                    <div id="buscadorCliente" hidden>
+                        <form id="busquedaClientes" class="venta-form-cliente">
+                            <div class="venta-campo">
+                                <label for="consultaCliente">Nombre, apellido, DNI, teléfono o correo</label>
+                                <input id="consultaCliente" type="search" maxlength="120" autocomplete="off">
+                            </div>
+                            <button type="submit">Buscar clientes</button>
+                        </form>
+                        <p id="estadoClientes" class="venta-estado" role="status" aria-live="polite"></p>
+                        <div id="resultadosClientes" class="productos"></div>
+                    </div>
+                </section>
+
+                <section class="venta-bloque" aria-labelledby="tituloLineas">
+                    <h3 id="tituloLineas">Productos de la venta</h3>
+                    <p id="vacia" class="venta-vacia">Agregá al menos un producto.</p>
+                    <div id="lineas" class="productos"></div>
+                </section>
+
+                <section id="seccionPago" class="venta-bloque" aria-labelledby="tituloPago">
+                    <h3 id="tituloPago">Pago</h3>
+                    <div class="venta-campo">
+                        <label for="medioPago">Medio de pago (obligatorio)</label>
+                        <select id="medioPago" required disabled>
+                            <option value="">Seleccioná un medio</option>
+                        </select>
+                    </div>
+                    <p id="estadoMedios" class="venta-estado" role="status" aria-live="polite">Cargando medios de pago…</p>
+                    <button id="recargarMedios" type="button" class="venta-secundario" hidden>Reintentar carga de medios</button>
+                    <p class="venta-pago-estado">La venta se registrará como pagada.</p>
+                </section>
+
+                <section class="venta-bloque venta-resumen" aria-labelledby="tituloImportes">
+                    <h3 id="tituloImportes">Resumen de importes</h3>
+                    <dl class="resumen">
+                        <dt>Subtotal bruto</dt><dd id="subtotalBruto">$ 0,00</dd>
+                        <dt>Descuento por oferta</dt><dd id="descuentoOferta">$ 0,00</dd>
+                    </dl>
+                    <div id="total" class="total">
+                        <span>Total estimado</span>
+                        <output id="importeTotal">$ 0,00</output>
+                    </div>
+                    <div class="acciones venta-acciones">
+                        <button id="cancelar" type="button" class="venta-secundario">Cancelar</button>
+                        <button id="confirmar" type="button" disabled>Confirmar venta</button>
+                    </div>
+                </section>
+            </section>
+        </div>
+
+        <p id="mensaje" role="status" aria-live="polite"></p>
+
+        <section id="comprobante" class="venta-tarjeta" aria-labelledby="tituloComprobante" hidden>
+            <h2 id="tituloComprobante" tabindex="-1">Venta registrada</h2>
+            <p id="numero"></p>
+            <div id="detalleFinal"></div>
+            <p id="clienteFinal"></p>
+            <p>Entregada</p>
+            <p id="pagoFinal"></p>
+            <p id="totalFinal" class="total"></p>
+            <button id="nueva" type="button">Registrar otra venta</button>
+        </section>
+    </main>
+    <script src="/js/auth.js"></script>
+    <script src="/js/experiencia.js" data-mensajes="#mensaje"></script>
+    <script src="/js/venta-local.js"></script>
+</body>
+</html>

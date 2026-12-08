@@ -5,56 +5,210 @@ const $=id=>document.getElementById(id), api='/api/vendedor/ventas-locales';
 $('volver').href=Auth.obtenerRutaPorRol(Auth.obtenerRol());
 let clienteSeleccionado=null, versionClientes=0, mediosDisponibles=false;
 const lineas=new Map(); let guardando=false, pendiente=null, confirmada=false, versionBusqueda=0;
-const moneda=n=>Number(n).toLocaleString('es-AR',{style:'currency',currency:'ARS'});
 const entero=v=>/^[0-9]+$/.test(String(v)) && Number.isSafeInteger(Number(v)) && Number(v)>0 && Number(v)<=2147483647;
 const nodo=(tag,text,clase)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(clase)n.className=clase;return n;};
-function calculo(producto,cantidad){
- const base=Math.round(Number(producto.precioVenta)*100);
- const efectivo=Math.round(Number(producto.precioEfectivo)*100);
- return {bruto:base*cantidad,descuento:(base-efectivo)*cantidad,neto:efectivo*cantidad,tipo:efectivo<base?'Oferta':'Sin descuento'};
+const formatoMoneda = new Intl.NumberFormat('es-AR', {style:'currency',currency:'ARS'});
+const formatoDescuento = new Intl.NumberFormat('es-AR', {maximumFractionDigits:2});
+const moneda = importe => formatoMoneda.format(Number(importe));
+const centavos = importe => BigInt(Math.round(Number(importe) * 100));
+
+function monedaCentavos(importe) {
+ const fraccion = String(importe % 100n).padStart(2,'0');
+ return formatoMoneda.formatToParts(importe / 100n)
+  .map(parte => parte.type === 'fraction' ? fraccion : parte.value).join('');
+}
+
+function calculo(producto, cantidad) {
+ const unidades = BigInt(cantidad);
+ const bruto = centavos(producto.precioVenta) * unidades;
+ const neto = centavos(producto.precioEfectivo) * unidades;
+ return {bruto, descuento:bruto - neto, neto};
+}
+
+function mostrarPrecios(producto) {
+ const precios = nodo('div', undefined, 'venta-precios');
+ const original = centavos(producto.precioVenta);
+ const efectivo = centavos(producto.precioEfectivo);
+ const ahorro = original - efectivo;
+ if (ahorro > 0n) {
+  const anterior = nodo('del', monedaCentavos(original), 'venta-precio-original');
+  anterior.setAttribute('aria-label', 'Precio original: ' + anterior.textContent);
+  const porcentaje = Number(ahorro) * 100 / Number(original);
+  const etiqueta = porcentaje < 0.01 ? '< 0,01 %' : '−' + formatoDescuento.format(porcentaje) + ' %';
+  precios.append(anterior, nodo('span', etiqueta, 'venta-oferta'));
+ }
+ precios.append(nodo('strong', monedaCentavos(efectivo), 'venta-precio-final'));
+ if (ahorro > 0n) {
+  precios.append(nodo('span', 'Ahorro por unidad: ' + monedaCentavos(ahorro), 'venta-ahorro'));
+ }
+ return precios;
 }
 function bloquear(){return guardando || !!pendiente || confirmada;}
 const cantidadValida = linea => entero(linea.cantidad) && Number(linea.cantidad) <= linea.p.stockActual;
-function actualizar(){$('lineas').replaceChildren();
-for(const [id,l] of lineas){const card=nodo('div',undefined,'producto'),desc=nodo('div',undefined,'descripcion');
-desc.append(nodo('strong',l.p.nombre),nodo('p','ID '+id+' · Stock: '+l.p.stockActual+' · Unitario efectivo: '+moneda(l.p.precioEfectivo)));
-const valido=cantidadValida(l);
-if(valido){const c=calculo(l.p,Number(l.cantidad));desc.append(nodo('p',c.tipo+': '+moneda(c.descuento/100)+' · Subtotal: '+moneda(c.neto/100)));}
-else desc.append(nodo('p','Ingresá una cantidad entera entre 1 y '+l.p.stockActual));
-const label=nodo('label','Cantidad');const input=nodo('input');input.id='cantidad-'+id;label.htmlFor=input.id;input.type='text';input.inputMode='numeric';input.value=l.cantidad;input.disabled=bloquear();input.setAttribute('aria-invalid',String(!valido));
-input.addEventListener('input',()=>{
- l.cantidad=input.value;
- const valido=cantidadValida(l);
- input.setAttribute('aria-invalid',String(!valido));
- const c=valido?calculo(l.p,Number(l.cantidad)):null;
- desc.lastElementChild.textContent=c?c.tipo+': '+moneda(c.descuento/100)+' · Subtotal: '+moneda(c.neto/100):'Ingresá una cantidad entera entre 1 y '+l.p.stockActual;
- actualizarResumen();
-});
-const quitar=nodo('button','Eliminar');quitar.disabled=bloquear();quitar.onclick=()=>{lineas.delete(id);actualizar();};
-card.append(desc,label,input,quitar);$('lineas').append(card);}
-$('vacia').hidden=lineas.size>0;
-$('confirmar').textContent=guardando?'Confirmando…':pendiente?'Reintentar confirmación':'Confirmar venta';
-$('cancelar').disabled=bloquear();
- document.querySelectorAll('#busqueda input,#busqueda button,#resultados button').forEach(b=>b.disabled=bloquear());actualizarResumen();actualizarCliente();actualizarPago();}
-$('busqueda').onsubmit=async event=>{event.preventDefault();if(bloquear())return;const version=++versionBusqueda;$('resultados').replaceChildren();
-const id=$('idProducto').value.trim(),nombre=$('nombre').value.trim();if(id&&!entero(id)){$('estadoBusqueda').textContent='Ingresá un ID entero positivo.';return;}
-$('estadoBusqueda').textContent='Buscando…';const params=new URLSearchParams();if(id)params.set('idProducto',id);if(nombre)params.set('nombre',nombre);
-try{const res=await Auth.fetchAutenticado(api+'/productos?'+params);if(!res) return;const data=await res.json();if(version!==versionBusqueda||bloquear())return;if(!res.ok)throw Error(data.message||data.mensaje||'No se pudo buscar.');
-$('estadoBusqueda').textContent=data.length?'Productos disponibles: '+data.length:'Sin resultados.';
-let actualizarLineas = false;
-for(const p of data){
- const linea = lineas.get(p.idProducto);
- if (linea) {
-  linea.p = p;
-  actualizarLineas = true;
+function crearLinea(id, linea) {
+ const {p: producto} = linea;
+ const card = nodo('article', undefined, 'producto venta-linea');
+ const descripcion = nodo('div', undefined, 'descripcion');
+ descripcion.append(nodo('strong', producto.nombre),
+  nodo('p', 'ID ' + id + ' · Stock: ' + producto.stockActual, 'producto-meta'),
+  nodo('p', 'Precio unitario', 'producto-meta'), mostrarPrecios(producto));
+
+ const cantidad = nodo('div', undefined, 'venta-cantidad');
+ const label = nodo('label', 'Cantidad');
+ const input = nodo('input');
+ input.id = 'cantidad-' + id;
+ label.htmlFor = input.id;
+ input.type = 'number';
+ input.inputMode = 'numeric';
+ input.min = '1';
+ input.max = String(Math.min(producto.stockActual, 2147483647));
+ input.step = '1';
+ input.value = linea.cantidad;
+ input.disabled = bloquear();
+ input.setAttribute('aria-label', 'Cantidad de ' + producto.nombre);
+ input.setAttribute('aria-describedby', 'error-cantidad-' + id);
+
+ const pasos = nodo('div', undefined, 'venta-pasos');
+ const menos = nodo('button', '−', 'venta-secundario');
+ const mas = nodo('button', '+', 'venta-secundario');
+ menos.type = mas.type = 'button';
+ menos.disabled = mas.disabled = bloquear();
+ menos.setAttribute('aria-label', 'Disminuir cantidad de ' + producto.nombre);
+ mas.setAttribute('aria-label', 'Aumentar cantidad de ' + producto.nombre);
+ pasos.append(menos, input, mas);
+ cantidad.append(label, pasos);
+
+ const pie = nodo('div', undefined, 'venta-linea-pie');
+ const subtotal = nodo('p', undefined, 'venta-columna-subtotal');
+ const importe = nodo('strong');
+ subtotal.append('Subtotal ', importe);
+ const quitar = nodo('button', 'Quitar', 'venta-quitar');
+ quitar.type = 'button';
+ quitar.disabled = bloquear();
+ quitar.setAttribute('aria-label', 'Quitar ' + producto.nombre);
+ quitar.onclick = () => {
+  const siguiente = card.nextElementSibling || card.previousElementSibling;
+  const inputSiguiente = siguiente?.querySelector('input')?.id;
+  lineas.delete(id);
+  actualizar();
+  ($(inputSiguiente) || $('nombre')).focus();
+ };
+ pie.append(subtotal, quitar);
+ const error = nodo('p', undefined, 'venta-error');
+ error.id = 'error-cantidad-' + id;
+ card.append(descripcion, cantidad, pie, error);
+
+ function pintarCantidad() {
+  const valido = cantidadValida(linea);
+  const unidades = Number(linea.cantidad);
+  input.setAttribute('aria-invalid', String(!valido));
+  menos.setAttribute('aria-disabled', String(!valido || unidades <= 1));
+  mas.setAttribute('aria-disabled', String(!valido || unidades >= Number(input.max)));
+  importe.textContent = valido ? monedaCentavos(calculo(producto, unidades).neto) : '—';
+  error.hidden = valido;
+  error.textContent = valido ? '' : producto.stockActual > 0
+   ? 'Ingresá una cantidad entera entre 1 y ' + producto.stockActual + '.'
+   : 'Ya no hay stock disponible para este producto.';
  }
- const card=nodo('div',undefined,'producto'),desc=nodo('div',undefined,'descripcion');desc.append(nodo('strong',p.nombre),nodo('p','ID '+p.idProducto+' · Stock: '+p.stockActual+' · Precio: '+moneda(p.precioVenta)));
-const boton=nodo('button','Agregar');boton.disabled=bloquear();boton.onclick=()=>{if(bloquear())return;const anterior=lineas.get(p.idProducto),cantidad=anterior?Number(anterior.cantidad)+1:1;
-if(!entero(cantidad)||cantidad>p.stockActual){$('mensaje').textContent='La cantidad acumulada supera el stock disponible.';return;}
-lineas.set(p.idProducto,{p,cantidad:String(cantidad)});$('mensaje').textContent='';actualizar();};card.append(desc,boton);$('resultados').append(card);}
-if (actualizarLineas) actualizar();
-Experiencia.mostrarEnPantalla('#estadoBusqueda');
-}catch(e){if(version===versionBusqueda){$('resultados').replaceChildren();$('estadoBusqueda').textContent=e.message;}}};
+
+ function cambiarCantidad(valor) {
+  linea.cantidad = String(valor);
+  pintarCantidad();
+  actualizarResumen();
+ }
+ input.addEventListener('input', () => cambiarCantidad(input.value));
+ for (const [boton, paso] of [[menos, -1], [mas, 1]]) {
+  boton.onclick = () => {
+   if (bloquear() || boton.getAttribute('aria-disabled') === 'true') return;
+   input.value = Number(linea.cantidad) + paso;
+   cambiarCantidad(input.value);
+  };
+ }
+ pintarCantidad();
+ return card;
+}
+
+function actualizar() {
+ $('lineas').replaceChildren(...Array.from(lineas, ([id, linea]) => crearLinea(id, linea)));
+ $('vacia').hidden = lineas.size > 0;
+ $('confirmar').textContent = guardando ? 'Confirmando…' : pendiente ? 'Reintentar confirmación' : 'Confirmar venta';
+ $('cancelar').disabled = bloquear();
+ document.querySelectorAll('#busqueda input,#busqueda button,#resultados button')
+  .forEach(boton => boton.disabled = bloquear());
+ actualizarResumen();
+ actualizarCliente();
+ actualizarPago();
+}
+
+$('busqueda').onsubmit = async event => {
+ event.preventDefault();
+ if (bloquear()) return;
+ const version = ++versionBusqueda;
+ const resultados = $('resultados');
+ const estado = $('estadoBusqueda');
+ resultados.replaceChildren();
+ const id = $('idProducto').value.trim();
+ const nombre = $('nombre').value.trim();
+ if (id && !entero(id)) {
+  estado.textContent = 'Ingresá un ID entero positivo.';
+  return;
+ }
+
+ estado.textContent = 'Buscando…';
+ const parametros = new URLSearchParams();
+ if (id) parametros.set('idProducto', id);
+ if (nombre) parametros.set('nombre', nombre);
+ try {
+  const respuesta = await Auth.fetchAutenticado(api + '/productos?' + parametros);
+  if (!respuesta) return;
+  const productos = await respuesta.json();
+  if (version !== versionBusqueda || bloquear()) return;
+  if (!respuesta.ok) throw Error(productos.message || productos.mensaje || 'No se pudo buscar.');
+
+  estado.textContent = productos.length ? 'Productos disponibles: ' + productos.length : 'Sin resultados.';
+  let cambioStockOPrecio = false;
+  for (const producto of productos) {
+   const linea = lineas.get(producto.idProducto);
+   if (linea) {
+    linea.p = producto;
+    cambioStockOPrecio = true;
+   }
+   const card = nodo('article', undefined, 'producto');
+   const desc = nodo('div', undefined, 'descripcion');
+   desc.append(nodo('strong', producto.nombre),
+    nodo('p', 'ID ' + producto.idProducto + ' · Stock: ' + producto.stockActual, 'producto-meta'),
+    mostrarPrecios(producto));
+   const boton = nodo('button', 'Agregar');
+   boton.type = 'button';
+   boton.onclick = () => agregarProducto(producto);
+   card.append(desc, boton);
+   resultados.append(card);
+  }
+  if (cambioStockOPrecio) actualizar();
+  Experiencia.mostrarEnPantalla('#estadoBusqueda');
+ } catch (error) {
+  if (version !== versionBusqueda) return;
+  resultados.replaceChildren();
+  estado.textContent = error.message;
+ }
+};
+
+function agregarProducto(producto) {
+ if (bloquear()) return;
+ const anterior = lineas.get(producto.idProducto);
+ if (anterior && !cantidadValida(anterior)) {
+  $('mensaje').textContent = 'Revisá la cantidad del producto antes de agregar más unidades.';
+  return;
+ }
+ const cantidad = anterior ? Number(anterior.cantidad) + 1 : 1;
+ if (!entero(cantidad) || cantidad > producto.stockActual) {
+  $('mensaje').textContent = 'La cantidad acumulada supera el stock disponible.';
+  return;
+ }
+ lineas.set(producto.idProducto, {p:producto,cantidad:String(cantidad)});
+ $('mensaje').textContent = '';
+ actualizar();
+}
 function limpiarBorrador() {
  versionBusqueda++;
  lineas.clear();
@@ -115,6 +269,7 @@ $('confirmar').onclick = async () => {
   limpiarBorrador();
   $('formularioVenta').hidden = true;
   $('comprobante').hidden = false;
+  $('tituloComprobante').focus();
   $('mensaje').textContent = 'Venta registrada correctamente.';
  } catch (error) {
   $('mensaje').textContent = error.message
@@ -146,10 +301,11 @@ $('nueva').onclick = () => {
  $('formularioVenta').hidden = false;
  $('mensaje').textContent = '';
  actualizar();
+ $('nombre').focus();
 };
 
 function actualizarResumen(){
- let bruto=0,oferta=0,neto=0,valida=lineas.size>0;
+ let bruto=0n,oferta=0n,neto=0n,valida=true;
  for(const linea of lineas.values()){
   const correcta=cantidadValida(linea);
   valida=valida&&correcta;
@@ -157,10 +313,10 @@ function actualizarResumen(){
   const importe=calculo(linea.p,Number(linea.cantidad));
   bruto+=importe.bruto;oferta+=importe.descuento;neto+=importe.neto;
  }
- $('subtotalBruto').textContent=moneda(bruto/100);
- $('descuentoOferta').textContent=moneda(oferta/100);
- $('total').textContent='Total estimado: '+moneda(neto/100);
- $('confirmar').disabled=guardando||confirmada||!valida||(!pendiente&&!pagoValido());
+ $('subtotalBruto').textContent=valida ? monedaCentavos(bruto) : '—';
+ $('descuentoOferta').textContent=valida ? monedaCentavos(oferta) : '—';
+ $('importeTotal').textContent=valida ? monedaCentavos(neto) : '—';
+ $('confirmar').disabled=guardando||confirmada||!lineas.size||!valida||(!pendiente&&!pagoValido());
 }
 function actualizarCliente(){
  const contenedor=$('clienteSeleccionado');contenedor.replaceChildren();
