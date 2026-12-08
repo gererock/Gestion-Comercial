@@ -79,7 +79,8 @@
         texto('estadoPedido', formatearTexto(pedido.estadoPedido));
         texto('estadoPago', formatearTexto(pedido.estadoPago));
         texto('medioPago', pedido.medioPago || '-');
-        document.getElementById('gestionarPago').href = '/vendedor/estado-pago-pedido.html?idPedido=' + pedido.idPedido;
+        document.getElementById('gestionarPago').href = '/vendedor/estado-pago-pedido.html?origen=detalle&idPedido=' +
+            pedido.idPedido + '&pedidoOrigen=' + pedido.idPedido;
         texto('medioEntrega', formatearTexto(pedido.medioEntrega));
 
         mostrarCliente(pedido.cliente || {});
@@ -151,9 +152,12 @@
 
         const esAprobacion = accion === 'aprobar';
         const verbo = esAprobacion ? 'aprobar' : 'cancelar';
-        const confirmado = window.confirm(
-            `¿Confirmás que querés ${verbo} este pedido?`
-        );
+        const confirmado = await Experiencia.confirmar({
+            titulo: esAprobacion ? 'Aprobar pedido' : 'Cancelar pedido',
+            mensaje: `¿Confirmás que querés ${verbo} este pedido?`,
+            aceptar: esAprobacion ? 'Aprobar pedido' : 'Cancelar pedido',
+            destructiva: !esAprobacion
+        });
 
         if (!confirmado) {
             return;

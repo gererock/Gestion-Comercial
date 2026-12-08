@@ -71,7 +71,9 @@
 
 
         btnVolverHistorial.href =
-            `/vendedor/cliente-historial.html?idCliente=${parametros.idCliente}`;
+            Experiencia.conFiltrosClientes(
+                `/vendedor/cliente-historial.html?idCliente=${parametros.idCliente}`, new URLSearchParams(location.search)
+            );
 
 
         btnVolverHistorial.textContent =

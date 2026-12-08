@@ -79,22 +79,6 @@ const mensaje =
     document.getElementById("mensaje");
 
 
-const modalConfirmacion =
-    document.getElementById("modalConfirmacion");
-
-const modalTitulo =
-    document.getElementById("modalTitulo");
-
-const modalTexto =
-    document.getElementById("modalTexto");
-
-const btnModalCancelar =
-    document.getElementById("btnModalCancelar");
-
-const btnModalConfirmar =
-    document.getElementById("btnModalConfirmar");
-
-
 const btnCerrarSesion =
     document.getElementById("btnCerrarSesion");
 
@@ -108,7 +92,7 @@ const nombreUsuario =
 
 let categorias = [];
 
-let accionConfirmacion = null;
+let cambiandoEstado = false;
 
 
 // ==========================================
@@ -717,40 +701,22 @@ btnNuevaCategoria.addEventListener(
 // CAMBIAR ESTADO
 // ==========================================
 
-function solicitarCambioEstado(
-    id,
-    activa,
-    nombreCategoria
-) {
-
-    modalTitulo.textContent =
-        activa
-            ? "Activar categoría"
-            : "Desactivar categoría";
-
-
-    modalTexto.textContent =
-        activa
-            ? `¿Querés activar la categoría "${nombreCategoria}"?`
-            : `¿Querés desactivar la categoría "${nombreCategoria}"?`;
-
-
-    btnModalConfirmar.textContent =
-        activa
-            ? "Activar"
-            : "Desactivar";
-
-
-    accionConfirmacion =
-        () => cambiarEstado(
-            id,
-            activa
-        );
-
-
-    modalConfirmacion.classList.remove(
-        "oculto"
-    );
+async function solicitarCambioEstado(id, activa, nombreCategoria) {
+    if (cambiandoEstado) return;
+    const accion = activa ? "Activar" : "Desactivar";
+    if (!await Experiencia.confirmar({
+        titulo: accion + " categoría",
+        mensaje: `¿Querés ${accion.toLowerCase()} "${nombreCategoria}"?`,
+        aceptar: accion,
+        destructiva: !activa
+    })) return;
+    cambiandoEstado = true;
+    ocultarMensaje();
+    try {
+        await cambiarEstado(id, activa);
+    } finally {
+        cambiandoEstado = false;
+    }
 }
 
 
@@ -758,9 +724,6 @@ async function cambiarEstado(
     id,
     activa
 ) {
-
-    cerrarModal();
-
 
     const accion =
         activa
@@ -950,38 +913,6 @@ function actualizarContador() {
 
     contadorDescripcion.textContent =
         descripcion.value.length;
-}
-
-
-// ==========================================
-// MODAL
-// ==========================================
-
-btnModalCancelar.addEventListener(
-    "click",
-    cerrarModal
-);
-
-
-btnModalConfirmar.addEventListener(
-    "click",
-    () => {
-
-        if (accionConfirmacion) {
-
-            accionConfirmacion();
-        }
-    }
-);
-
-
-function cerrarModal() {
-
-    modalConfirmacion.classList.add(
-        "oculto"
-    );
-
-    accionConfirmacion = null;
 }
 
 

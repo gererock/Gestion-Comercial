@@ -36,6 +36,7 @@
         href="/css/carrito-pagina.css"
     >
 
+    <link rel="stylesheet" href="/css/experiencia.css">
 </head>
 
 
@@ -275,56 +276,6 @@
          MODAL VACIAR CARRITO
     ========================================== -->
 
-    <div
-        id="cart-clear-modal"
-        class="cart-confirm-overlay hidden"
-    >
-
-        <div
-            class="cart-confirm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cart-clear-title"
-        >
-
-            <h2 id="cart-clear-title">
-                ¿Vaciar carrito?
-            </h2>
-
-            <p>
-                Se eliminarán todos los productos que agregaste.
-            </p>
-
-
-            <div class="cart-confirm__actions">
-
-                <button
-                    type="button"
-                    id="cart-clear-cancel"
-                    class="cart-secondary-button"
-                >
-                    Cancelar
-                </button>
-
-                <button
-                    type="button"
-                    id="cart-clear-confirm"
-                    class="cart-danger-button"
-                >
-                    Vaciar carrito
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- =========================================
-         SCRIPTS
-    ========================================== -->
-
         <script
             src="/js/auth.js"
             defer
@@ -340,6 +291,7 @@
             defer
         ></script>
 
+        <script src="/js/experiencia.js" data-mensajes="#cart-page-message"></script>
         <script
             src="/js/carrito-checkout.js"
             defer

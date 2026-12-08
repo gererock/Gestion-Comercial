@@ -151,36 +151,6 @@
         );
 
 
-    const modalConfirmacion =
-        document.getElementById(
-            'modalConfirmacion'
-        );
-
-
-    const modalTitulo =
-        document.getElementById(
-            'modalTitulo'
-        );
-
-
-    const modalTexto =
-        document.getElementById(
-            'modalTexto'
-        );
-
-
-    const btnModalCancelar =
-        document.getElementById(
-            'btnModalCancelar'
-        );
-
-
-    const btnModalConfirmar =
-        document.getElementById(
-            'btnModalConfirmar'
-        );
-
-
     const btnCerrarSesion =
         document.getElementById(
             'btnCerrarSesion'
@@ -201,8 +171,7 @@
         [];
 
 
-    let accionConfirmacion =
-        null;
+    let cambiandoEstado = false;
 
 
     let guardando =
@@ -326,26 +295,6 @@
         );
 
 
-        btnModalCancelar.addEventListener(
-            'click',
-            cerrarModal
-        );
-
-
-        btnModalConfirmar.addEventListener(
-            'click',
-            confirmarAccion
-        );
-
-
-        modalConfirmacion
-            .querySelector(
-                '.modal-fondo'
-            )
-            .addEventListener(
-                'click',
-                cerrarModal
-            );
     }
 
 
@@ -965,7 +914,7 @@
 
 
         if (
-            guardando
+            guardando || cambiandoEstado
         ) {
 
             return;
@@ -1254,51 +1203,23 @@
     // CAMBIO DE ESTADO
     // =====================================================
 
-    function solicitarCambioEstado(
-        medioPago
-    ) {
-
-        const nuevoEstado =
-            !medioPago.activo;
-
-
-        modalTitulo.textContent =
-            nuevoEstado
-                ? 'Activar medio de pago'
-                : 'Desactivar medio de pago';
-
-
-        modalTexto.textContent =
-            nuevoEstado
-                ? `¿Querés activar "${medioPago.nombre}"?`
-                : `¿Querés desactivar "${medioPago.nombre}"?`;
-
-
-        btnModalConfirmar.textContent =
-            nuevoEstado
-                ? 'Activar'
-                : 'Desactivar';
-
-
-        btnModalConfirmar.className =
-            nuevoEstado
-                ? 'btn btn-success'
-                : 'btn btn-danger';
-
-
-        accionConfirmacion =
-            async () => {
-
-                await cambiarEstado(
-                    medioPago.idMedioPago,
-                    nuevoEstado
-                );
-            };
-
-
-        modalConfirmacion.classList.remove(
-            'oculto'
-        );
+    async function solicitarCambioEstado(medioPago) {
+        if (cambiandoEstado || guardando) return;
+        const activar = !medioPago.activo;
+        const accion = activar ? 'Activar' : 'Desactivar';
+        if (!await Experiencia.confirmar({
+            titulo: accion + ' medio de pago',
+            mensaje: `¿Querés ${accion.toLowerCase()} "${medioPago.nombre}"?`,
+            aceptar: accion,
+            destructiva: !activar
+        })) return;
+        cambiandoEstado = true;
+        ocultarMensaje();
+        try {
+            await cambiarEstado(medioPago.idMedioPago, activar);
+        } finally {
+            cambiandoEstado = false;
+        }
     }
 
 
@@ -1306,9 +1227,6 @@
         idMedioPago,
         activar
     ) {
-
-        cerrarModal();
-
 
         try {
 
@@ -1382,46 +1300,6 @@
             );
         }
 
-    }
-
-
-    // =====================================================
-    // MODAL
-    // =====================================================
-
-    async function confirmarAccion() {
-
-        if (
-            !accionConfirmacion
-        ) {
-
-            cerrarModal();
-
-            return;
-        }
-
-
-        const accion =
-            accionConfirmacion;
-
-
-        accionConfirmacion =
-            null;
-
-
-        await accion();
-    }
-
-
-    function cerrarModal() {
-
-        modalConfirmacion.classList.add(
-            'oculto'
-        );
-
-
-        accionConfirmacion =
-            null;
     }
 
 

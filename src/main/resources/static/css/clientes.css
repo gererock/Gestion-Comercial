@@ -173,6 +173,12 @@ a {
     font-size: 32px;
 }
 
+.clientes-cabecera-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
 
 .subtitulo {
     margin: 0;

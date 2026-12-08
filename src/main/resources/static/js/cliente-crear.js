@@ -49,6 +49,11 @@
     function iniciar() {
 
         mostrarUsuario();
+        const regreso = Experiencia.regresoCliente(new URLSearchParams(location.search));
+        const volver = document.getElementById('btnVolver');
+        volver.href = regreso.ruta;
+        volver.textContent = regreso.texto;
+        document.getElementById('btnCancelar').href = regreso.ruta;
 
 
         document.getElementById(

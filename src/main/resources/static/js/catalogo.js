@@ -1,6 +1,7 @@
 (() => {
 
     'use strict';
+    let versionCatalogo = 0;
 
 
     const API_CATALOGO =
@@ -172,7 +173,7 @@
 
                     event.preventDefault();
 
-                    ejecutarBusqueda();
+                    ejecutarBusqueda(true);
                 }
             );
         }
@@ -184,7 +185,7 @@
 
             categorySelect.addEventListener(
                 'change',
-                ejecutarBusqueda
+                () => ejecutarBusqueda(true)
             );
         }
 
@@ -401,7 +402,7 @@
     // BÚSQUEDA
     // =========================================
 
-    async function ejecutarBusqueda() {
+    async function ejecutarBusqueda(desplazar = false) {
 
         ocultarErrorFiltro();
 
@@ -431,7 +432,7 @@
         }
 
 
-        await cargarCatalogo();
+        await cargarCatalogo(desplazar === true);
 
     }
 
@@ -479,7 +480,8 @@
     // CATÁLOGO
     // =========================================
 
-    async function cargarCatalogo() {
+    async function cargarCatalogo(desplazar = false) {
+        const version = ++versionCatalogo;
 
         ocultarEstados();
 
@@ -521,6 +523,7 @@
 
             const items =
                 await response.json();
+            if (version !== versionCatalogo) return;
 
 
             if (
@@ -538,10 +541,17 @@
             renderizarCatalogo(
                 items
             );
+            if (desplazar === true) {
+                Experiencia.alinearInicioEnPantalla(
+                    document.getElementById('catalog-results-title'),
+                    document.querySelector('.catalog-products')
+                );
+            }
 
 
         } catch (error) {
 
+            if (version !== versionCatalogo) return;
             console.error(
                 'Error al cargar catálogo:',
                 error
@@ -630,7 +640,7 @@
         ocultarErrorFiltro();
 
 
-        await cargarCatalogo();
+        await cargarCatalogo(true);
 
     }
 

@@ -391,7 +391,7 @@
         }
 
 
-        await consultarProductos();
+        await consultarProductos(true);
     }
 
 
@@ -453,7 +453,10 @@
     }
 
 
-    async function consultarProductos() {
+    let versionConsultaProductos = 0;
+
+    async function consultarProductos(desplazar = false) {
+        const version = ++versionConsultaProductos;
         const consulta = construirParametros().toString();
         const url = consulta ? API_PRODUCTOS + "?" + consulta : API_PRODUCTOS;
         try {
@@ -461,11 +464,14 @@
             if (!response) return;
             if (!response.ok) throw new Error(await obtenerMensajeError(response));
             const productos = await response.json();
+            if (version !== versionConsultaProductos) return;
             const estadoStock = stock.value;
             renderizarProductos(esAdministrador() && ["SIN_STOCK", "LIMITE_MINIMO"].includes(estadoStock)
                 ? productos.filter(producto => producto.estadoStock === estadoStock)
                 : productos);
+            if (desplazar) Experiencia.mostrarEnPantalla(estadoVacio, cantidadResultados, contenedorTabla);
         } catch (error) {
+            if (version !== versionConsultaProductos) return;
             contenedorTabla.classList.add("oculto");
             estadoVacio.classList.add("oculto");
             mostrarMensaje(error.message || "No se pudo cargar la consulta de productos.");

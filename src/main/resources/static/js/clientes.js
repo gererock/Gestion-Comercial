@@ -80,7 +80,9 @@
 
 
     const filtroEstado = document.getElementById('estadoCliente');
+    const crearCliente = document.getElementById('crearClienteDesdeListado');
     let versionConsulta = 0;
+    let filtrosAplicados = new URLSearchParams();
 
     iniciar();
 
@@ -106,6 +108,7 @@
             buscar
         );
         filtroEstado.addEventListener('change', () => formBusqueda.requestSubmit());
+        if (Auth.obtenerRol() === 'ADMINISTRADOR') crearCliente.classList.remove('oculto');
 
 
         btnLimpiar.addEventListener(
@@ -114,9 +117,10 @@
         );
 
 
-        cargarClientes(
-            null
-        );
+        const filtros = Experiencia.filtrosClientes(new URLSearchParams(location.search));
+        if (filtros.has('estado')) filtroEstado.value = filtros.get('estado');
+        inputBusqueda.value = filtros.get('busqueda') || '';
+        cargarClientes(inputBusqueda.value);
     }
 
 
@@ -188,9 +192,7 @@
         }
 
 
-        cargarClientes(
-            valor
-        );
+        cargarClientes(valor, true);
     }
 
 
@@ -206,7 +208,7 @@
 
 
     async function cargarClientes(
-            busqueda
+            busqueda, desplazar = false
     ) {
         const version = ++versionConsulta;
 
@@ -230,6 +232,11 @@
             const parametros = new URLSearchParams();
             if (busqueda) parametros.set('busqueda', busqueda);
             if (filtroEstado.value) parametros.set('estado', filtroEstado.value);
+            filtrosAplicados = new URLSearchParams(parametros);
+            filtrosAplicados.set('estado', filtroEstado.value);
+            if (Auth.obtenerRol() === 'ADMINISTRADOR') {
+                crearCliente.href = Experiencia.conFiltrosClientes('/admin/cliente-crear.html?origen=listado', filtrosAplicados);
+            }
             const url = parametros.size ? `${API}?${parametros}` : API;
 
 
@@ -268,6 +275,7 @@
                 clientes,
                 busqueda
             );
+            if (desplazar) Experiencia.mostrarEnPantalla(sinClientes, contenedorClientes);
 
         } catch (error) {
 
@@ -462,7 +470,7 @@
             'Ver detalle';
 
         enlace.href =
-            `/vendedor/cliente-detalle.html?id=${cliente.idCliente}`;
+            Experiencia.conFiltrosClientes(`/vendedor/cliente-detalle.html?id=${cliente.idCliente}`, filtrosAplicados);
 
 
         acciones.appendChild(
@@ -488,7 +496,7 @@
                 'Editar';
 
             enlaceEditar.href =
-                `/admin/cliente-editar.html?id=${cliente.idCliente}`;
+                Experiencia.conFiltrosClientes(`/admin/cliente-editar.html?origen=listado&id=${cliente.idCliente}`, filtrosAplicados);
 
 
             acciones.appendChild(
@@ -499,7 +507,7 @@
             const historial = document.createElement('a');
             historial.className = 'btn btn-light';
             historial.textContent = 'Historial de compras';
-            historial.href = '/vendedor/cliente-historial.html?idCliente=' + cliente.idCliente;
+            historial.href = Experiencia.conFiltrosClientes('/vendedor/cliente-historial.html?idCliente=' + cliente.idCliente, filtrosAplicados);
             acciones.appendChild(historial);
         }
 

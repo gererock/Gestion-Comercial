@@ -1204,10 +1204,12 @@
         }
 
 
-        const confirmado =
-            window.confirm(
-                texto
-            );
+        const confirmado = await Experiencia.confirmar({
+            titulo: "Eliminar imagen",
+            mensaje: texto,
+            aceptar: "Eliminar",
+            destructiva: true
+        });
 
 
         if (!confirmado) {

@@ -95,13 +95,10 @@
         </div>
 
 
-        <button
-            id="btnVolverPanel"
-            class="btn btn-light"
-            type="button"
-        >
-            ← Volver al panel
-        </button>
+        <div class="acciones clientes-cabecera-acciones">
+            <button id="btnVolverPanel" class="btn btn-light" type="button">← Volver al panel</button>
+            <a id="crearClienteDesdeListado" class="btn btn-primary oculto" href="/admin/cliente-crear.html?origen=listado">Crear cliente</a>
+        </div>
 
     </section>
 
@@ -210,6 +207,7 @@
 
 
 <script src="/js/auth.js"></script>
+<script src="/js/experiencia.js" data-mensajes="#mensaje"></script>
 <script src="/js/clientes.js"></script>
 
 

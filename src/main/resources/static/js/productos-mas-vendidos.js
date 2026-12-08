@@ -412,7 +412,7 @@
             '';
 
 
-        await consultarProductos();
+        await consultarProductos(null, null, true);
     }
 
 
@@ -487,7 +487,8 @@
 
         await consultarProductos(
             desde,
-            hasta
+            hasta,
+            true
         );
     }
 
@@ -533,7 +534,8 @@
 
     async function consultarProductos(
         desde = null,
-        hasta = null
+        hasta = null,
+        desplazar = false
     ) {
 
         if (
@@ -676,6 +678,7 @@
                 desde,
                 hasta
             );
+            if (desplazar) Experiencia.mostrarEnPantalla(sinResultados, contenedorTabla);
 
         } catch (error) {
 

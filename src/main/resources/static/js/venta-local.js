@@ -53,6 +53,7 @@ const boton=nodo('button','Agregar');boton.disabled=bloquear();boton.onclick=()=
 if(!entero(cantidad)||cantidad>p.stockActual){$('mensaje').textContent='La cantidad acumulada supera el stock disponible.';return;}
 lineas.set(p.idProducto,{p,cantidad:String(cantidad)});$('mensaje').textContent='';actualizar();};card.append(desc,boton);$('resultados').append(card);}
 if (actualizarLineas) actualizar();
+Experiencia.mostrarEnPantalla('#estadoBusqueda');
 }catch(e){if(version===versionBusqueda){$('resultados').replaceChildren();$('estadoBusqueda').textContent=e.message;}}};
 function limpiarBorrador() {
  versionBusqueda++;
@@ -64,7 +65,14 @@ function limpiarBorrador() {
  $('estadoBusqueda').textContent = '';
 }
 
-$('cancelar').onclick = () => {
+$('cancelar').onclick = async () => {
+ if (bloquear()) return;
+ if ((lineas.size || clienteSeleccionado || $('medioPago').value) && !await Experiencia.confirmar({
+  titulo: 'Descartar venta',
+  mensaje: 'Se quitarán los productos, el cliente y el medio de pago de este borrador.',
+  aceptar: 'Descartar venta',
+  destructiva: true
+ })) return;
  if (bloquear()) return;
  limpiarBorrador();
  $('mensaje').textContent = 'Venta cancelada. No se guardaron cambios.';

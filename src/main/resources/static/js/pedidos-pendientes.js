@@ -50,7 +50,8 @@
             'submit',
             event => {
                 event.preventDefault();
-                cargarPedidos();
+                clearTimeout(temporizadorBusqueda);
+                cargarPedidos(true);
             }
         );
 
@@ -140,7 +141,7 @@
             : API;
     }
 
-    async function cargarPedidos() {
+    async function cargarPedidos(desplazar = false) {
         const version = ++versionConsulta;
 
         ocultarMensaje();
@@ -169,7 +170,10 @@
 
             const pedidos = await response.json();
 
-            if (version === versionConsulta) renderizarPedidos(pedidos);
+            if (version === versionConsulta) {
+                renderizarPedidos(pedidos);
+                if (desplazar === true) Experiencia.mostrarEnPantalla(contadorPedidos, sinPedidos, contenedorPedidos);
+            }
 
         } catch (error) {
 

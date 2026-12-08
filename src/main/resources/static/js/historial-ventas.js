@@ -379,7 +379,8 @@
             url,
             hayFiltrosAplicados(
                 filtros
-            )
+            ),
+            true
         );
     }
 
@@ -764,7 +765,8 @@
 
     async function cargarVentas(
         url,
-        filtrosAplicados
+        filtrosAplicados,
+        desplazar = false
     ) {
 
         if (
@@ -826,6 +828,10 @@
                 ventas,
                 filtrosAplicados
             );
+            if (desplazar) {
+                const primerDato = tablaVentas.rows[0] ?? sinResultados.querySelector('h4');
+                Experiencia.mostrarInicioEnPantalla(document.getElementById('tituloVentasRegistradas'), primerDato);
+            }
 
         } catch (error) {
 

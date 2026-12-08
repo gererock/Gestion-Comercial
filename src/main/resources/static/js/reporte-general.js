@@ -15,7 +15,7 @@
     campo("btnCerrarSesion").addEventListener("click", Auth.cerrarSesion);
     formulario.addEventListener("submit", evento => {
         evento.preventDefault();
-        consultar();
+        consultar(true);
     });
     periodo.addEventListener("change", () => {
         const rango = periodo.value === "RANGO";
@@ -26,7 +26,7 @@
         }
     });
 
-    async function consultar() {
+    async function consultar(desplazar = false) {
         consultaActual?.abort();
         const consulta = new AbortController();
         consultaActual = consulta;
@@ -53,6 +53,7 @@
             }
             mensaje.textContent = "";
             resultado.hidden = false;
+            if (desplazar) Experiencia.alinearInicioEnPantalla(campo("tituloVentasPeriodo"), resultado);
         } catch (error) {
             if (!consulta.signal.aborted) mensaje.textContent = error.message || "No se pudo consultar el reporte.";
         }

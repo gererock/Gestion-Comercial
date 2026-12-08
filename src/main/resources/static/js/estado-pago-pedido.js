@@ -241,6 +241,12 @@
             Auth.obtenerRutaPorRol(
                 Auth.obtenerRol()
             );
+        const parametros = new URLSearchParams(window.location.search);
+        const id = Number(parametros.get('pedidoOrigen') ?? parametros.get('idPedido'));
+        if (parametros.get('origen') === 'detalle' && Number.isSafeInteger(id) && id > 0) {
+            btnVolverPanel.href = '/vendedor/pedido-detalle.html?id=' + id;
+            btnVolverPanel.textContent = '← Volver al detalle del pedido';
+        }
     }
 
 
@@ -357,7 +363,8 @@
 
 
         await consultarPedido(
-            id
+            id,
+            true
         );
     }
 
@@ -429,7 +436,8 @@
 
 
     async function consultarPedido(
-        idPedido
+        idPedido,
+        desplazar = false
     ) {
 
         if (
@@ -522,6 +530,7 @@
 
 
             renderizarPedido();
+            if (desplazar) Experiencia.mostrarEnPantalla(seccionPedido);
 
 
             actualizarUrl(

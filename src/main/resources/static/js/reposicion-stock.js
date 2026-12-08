@@ -31,6 +31,7 @@
     let pendiente = JSON.parse(sessionStorage.getItem(clavePendiente) || 'null');
     let registrando = false;
 
+    let versionBusqueda = 0;
     iniciar();
 
     function iniciar() {
@@ -59,7 +60,7 @@
 
         if (idProductoInicial) {
             busqueda.value = idProductoInicial;
-            cargarProductos(idProductoInicial, true);
+            cargarProductos(idProductoInicial, { seleccionarAutomaticamente: true });
         } else {
             cargarProductos('');
         }
@@ -82,11 +83,12 @@
             return;
         }
 
-        cargarProductos(busqueda.value.trim());
+        cargarProductos(busqueda.value.trim(), { desplazar: true });
     }
 
-    async function cargarProductos(termino, seleccionarAutomaticamente = false) {
-        ocultarMensaje();
+    async function cargarProductos(termino, { seleccionarAutomaticamente = false, desplazar = false, conservarMensaje = false } = {}) {
+        const version = ++versionBusqueda;
+        if (!conservarMensaje) ocultarMensaje();
         cargandoProductos.classList.remove('oculto');
         sinResultados.classList.add('oculto');
         contenedorResultados.classList.add('oculto');
@@ -107,7 +109,9 @@
             if (!response.ok) throw new Error(await obtenerMensajeError(response));
 
             const productos = await response.json();
+            if (version !== versionBusqueda) return;
             renderizarProductos(productos, Boolean(termino));
+            if (desplazar) Experiencia.mostrarEnPantalla(sinResultados, contenedorResultados);
 
             if (seleccionarAutomaticamente) {
                 const producto = productos.find(
@@ -121,9 +125,11 @@
                 }
             }
         } catch (error) {
-            mostrarError(error.message || 'No se pudieron consultar los productos.');
+            if (version === versionBusqueda && !conservarMensaje) {
+                mostrarError(error.message || 'No se pudieron consultar los productos.');
+            }
         } finally {
-            cargandoProductos.classList.add('oculto');
+            if (version === versionBusqueda) cargandoProductos.classList.add('oculto');
         }
     }
 
@@ -234,6 +240,9 @@
         event.preventDefault();
         if (registrando || !productoSeleccionado) return;
 
+        ocultarMensaje();
+        resultadoReposicion.classList.add('oculto');
+
         if (!pendiente) {
             const error = validarCantidad(cantidad.value);
             if (error) return mostrarError(error);
@@ -253,7 +262,6 @@
 
         registrando = true;
         actualizarControles();
-        ocultarMensaje();
         try {
             const ruta = pendiente.tipo === 'REPOSICION' ? '/reposiciones' : '/ajustes';
             const response = await Auth.fetchAutenticado(API_STOCK + ruta, {
@@ -280,7 +288,7 @@
             observacion.value = '';
             actualizarEstimacion();
             await actualizarStockLibre();
-            cargarProductos(busqueda.value.trim());
+            cargarProductos(busqueda.value.trim(), { conservarMensaje: true });
         } catch {
             mostrarError('No se pudo confirmar el resultado. Reintentá con los datos originales.');
         } finally {

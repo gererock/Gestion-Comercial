@@ -39,24 +39,6 @@
         );
 
 
-    const clearModal =
-        document.getElementById(
-            'cart-clear-modal'
-        );
-
-
-    const clearCancel =
-        document.getElementById(
-            'cart-clear-cancel'
-        );
-
-
-    const clearConfirm =
-        document.getElementById(
-            'cart-clear-confirm'
-        );
-
-
     const checkoutButton =
         document.getElementById(
             'cart-checkout-button'
@@ -113,53 +95,9 @@
         );
 
 
-        clearCancel.addEventListener(
-            'click',
-            cerrarModalVaciar
-        );
-
-
-        clearConfirm.addEventListener(
-            'click',
-            confirmarVaciar
-        );
-
-
         checkoutButton.addEventListener(
             'click',
             continuarPedido
-        );
-
-
-        clearModal.addEventListener(
-            'click',
-            event => {
-
-                if (
-                    event.target
-                    ===
-                    clearModal
-                ) {
-
-                    cerrarModalVaciar();
-                }
-            }
-        );
-
-
-        document.addEventListener(
-            'keydown',
-            event => {
-
-                if (
-                    event.key
-                    ===
-                    'Escape'
-                ) {
-
-                    cerrarModalVaciar();
-                }
-            }
         );
 
 
@@ -757,31 +695,18 @@
     // VACIAR
     // =========================================
 
-    function abrirModalVaciar() {
-
-        clearModal.classList.remove(
-            'hidden'
-        );
-    }
-
-
-    function cerrarModalVaciar() {
-
-        clearModal.classList.add(
-            'hidden'
-        );
-    }
-
-
-    function confirmarVaciar() {
+    async function abrirModalVaciar() {
+        if (!await Experiencia.confirmar({
+            titulo: 'Vaciar carrito',
+            mensaje: 'Se quitarán todos los productos del carrito.',
+            aceptar: 'Vaciar carrito',
+            destructiva: true
+        })) return;
 
         Carrito.vaciarCarrito();
 
 
         productosNoDisponibles.clear();
-
-
-        cerrarModalVaciar();
 
 
         mostrarMensaje(

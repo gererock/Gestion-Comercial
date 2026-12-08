@@ -216,7 +216,7 @@
 
 
         btnVolverCliente.href =
-            `/vendedor/cliente-detalle.html?id=${idCliente}`;
+            Experiencia.conFiltrosClientes(`/vendedor/cliente-detalle.html?id=${idCliente}`, new URLSearchParams(location.search));
 
 
         btnVolverCliente.textContent =
@@ -464,7 +464,10 @@
 
 
         btnDetalle.href =
-            `/vendedor/cliente-compra-detalle.html?idCliente=${idCliente}&idPedido=${compra.idPedido}`;
+            Experiencia.conFiltrosClientes(
+                `/vendedor/cliente-compra-detalle.html?idCliente=${idCliente}&idPedido=${compra.idPedido}`,
+                new URLSearchParams(location.search)
+            );
 
 
         acciones.appendChild(

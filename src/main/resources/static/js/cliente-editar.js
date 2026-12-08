@@ -90,21 +90,11 @@
         }
 
 
-        const rutaDetalle =
-            '/vendedor/cliente-detalle.html?id='
-            + idCliente;
-
-
-        document.getElementById(
-            'btnVolverDetalle'
-        ).href =
-            rutaDetalle;
-
-
-        document.getElementById(
-            'btnCancelar'
-        ).href =
-            rutaDetalle;
+        const regreso = Experiencia.regresoCliente(new URLSearchParams(location.search), idCliente);
+        const volver = document.getElementById('btnVolverDetalle');
+        volver.href = regreso.ruta;
+        volver.textContent = regreso.texto;
+        document.getElementById('btnCancelar').href = regreso.ruta;
 
 
         cargarCliente();

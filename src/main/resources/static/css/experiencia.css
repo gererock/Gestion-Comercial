@@ -1,0 +1,51 @@
+.ux-confirmacion {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    width: min(30rem, calc(100% - 2rem));
+    max-height: calc(100% - 2rem);
+    padding: 1.5rem;
+    border: 1px solid #dbe3ee;
+    border-radius: 1rem;
+    background: #fff;
+    color: #17243a;
+    font: 1rem/1.5 system-ui, sans-serif;
+    box-shadow: 0 16px 48px #15233a40;
+}
+
+.ux-confirmacion::backdrop { background: #0f172ab3; }
+.ux-confirmacion h2 { margin: 0 2rem .5rem 0; font-size: 1.25rem; }
+.ux-confirmacion p { margin: 0; overflow-wrap: anywhere; }
+.ux-confirmacion button {
+    min-height: 44px;
+    padding: .5rem .9rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .55rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ux-confirmacion button:hover { background: #eff6ff; }
+.ux-confirmacion button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+.ux-confirmacion .ux-confirmacion__cerrar { position: absolute; inset: .5rem .5rem auto auto; }
+.ux-confirmacion__acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+.ux-confirmacion .ux-confirmacion__aceptar { background: #1d4ed8; border-color: transparent; color: #fff; }
+.ux-confirmacion .ux-confirmacion__aceptar:hover { background: #1e40af; }
+.ux-confirmacion--destructiva .ux-confirmacion__aceptar { background: #b91c1c; }
+.ux-confirmacion--destructiva .ux-confirmacion__aceptar:hover { background: #991b1b; }
+
+.ux-aviso--exito,
+.ux-aviso--error {
+    padding: .75rem 1rem;
+    border: 1px solid;
+    border-radius: .55rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.ux-aviso--exito { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.ux-aviso--error { background: #fee2e2; color: #991b1b; border-color: #fecaca; }

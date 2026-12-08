@@ -3,7 +3,7 @@ const API_URL = "/api/marcas";
 
 let marcas = [];
 
-let accionConfirmacion = null;
+let cambiandoEstado = false;
 
 
 // ELEMENTOS
@@ -73,22 +73,6 @@ const sinResultados =
 
 const contenedorTabla =
     document.getElementById("contenedorTabla");
-
-const modalConfirmacion =
-    document.getElementById("modalConfirmacion");
-
-const modalTitulo =
-    document.getElementById("modalTitulo");
-
-const modalTexto =
-    document.getElementById("modalTexto");
-
-const btnModalCancelar =
-    document.getElementById("btnModalCancelar");
-
-const btnModalConfirmar =
-    document.getElementById("btnModalConfirmar");
-
 
 // ==========================================
 // INICIO
@@ -743,41 +727,22 @@ btnNuevaMarca.addEventListener(
 // CAMBIAR ESTADO
 // ==========================================
 
-function solicitarCambioEstado(
-    id,
-    activa,
-    nombreMarca
-) {
-
-    modalTitulo.textContent =
-        activa
-            ? "Activar marca"
-            : "Desactivar marca";
-
-
-    modalTexto.textContent =
-        activa
-            ? `¿Querés activar la marca "${nombreMarca}"?`
-            : `¿Querés desactivar la marca "${nombreMarca}"?`;
-
-
-    btnModalConfirmar.textContent =
-        activa
-            ? "Activar"
-            : "Desactivar";
-
-
-    accionConfirmacion =
-        () =>
-            cambiarEstado(
-                id,
-                activa
-            );
-
-
-    modalConfirmacion.classList.remove(
-        "oculto"
-    );
+async function solicitarCambioEstado(id, activa, nombreMarca) {
+    if (cambiandoEstado) return;
+    const accion = activa ? "Activar" : "Desactivar";
+    if (!await Experiencia.confirmar({
+        titulo: accion + " marca",
+        mensaje: `¿Querés ${accion.toLowerCase()} "${nombreMarca}"?`,
+        aceptar: accion,
+        destructiva: !activa
+    })) return;
+    cambiandoEstado = true;
+    ocultarMensaje();
+    try {
+        await cambiarEstado(id, activa);
+    } finally {
+        cambiandoEstado = false;
+    }
 }
 
 
@@ -786,9 +751,6 @@ async function cambiarEstado(
     activa
 ) {
 
-    cerrarModal();
-
-
     const accion =
         activa
             ? "activar"
@@ -796,10 +758,6 @@ async function cambiarEstado(
 
 
     try {
-
-        btnModalConfirmar.disabled =
-            true;
-
 
         const response =
             await Auth.fetchAutenticado(
@@ -853,10 +811,6 @@ async function cambiarEstado(
         );
 
 
-    } finally {
-
-        btnModalConfirmar.disabled =
-            false;
     }
 }
 
@@ -987,43 +941,6 @@ function limpiarFormulario() {
     marcaId.value = "";
 
     nombre.value = "";
-}
-
-
-// ==========================================
-// MODAL
-// ==========================================
-
-btnModalCancelar.addEventListener(
-    "click",
-    cerrarModal
-);
-
-
-btnModalConfirmar.addEventListener(
-    "click",
-    () => {
-
-        if (accionConfirmacion) {
-
-            const accion =
-                accionConfirmacion;
-
-            accionConfirmacion = null;
-
-            accion();
-        }
-    }
-);
-
-
-function cerrarModal() {
-
-    modalConfirmacion.classList.add(
-        "oculto"
-    );
-
-    accionConfirmacion = null;
 }
 
 

@@ -27,6 +27,7 @@
     const movimientosBody = document.getElementById('movimientosBody');
     const cantidadResultados = document.getElementById('cantidadResultados');
 
+    let versionMovimientos = 0;
     iniciar();
 
     function iniciar() {
@@ -57,7 +58,7 @@
             return;
         }
 
-        consultarMovimientos();
+        consultarMovimientos(true);
     }
 
     function validarFiltros() {
@@ -75,7 +76,8 @@
         return null;
     }
 
-    async function consultarMovimientos() {
+    async function consultarMovimientos(desplazar = false) {
+        const version = ++versionMovimientos;
         ocultarMensaje();
         cargando.classList.remove('oculto');
         estadoVacio.classList.add('oculto');
@@ -92,12 +94,16 @@
             if (!response) return;
             if (!response.ok) throw new Error(await obtenerMensajeError(response));
 
-            renderizarMovimientos(await response.json());
+            const movimientos = await response.json();
+            if (version !== versionMovimientos) return;
+            renderizarMovimientos(movimientos);
+            if (desplazar) Experiencia.mostrarEnPantalla(cantidadResultados, estadoVacio, contenedorTabla);
         } catch (error) {
+            if (version !== versionMovimientos) return;
             cantidadResultados.textContent = 'No se pudo completar la consulta.';
             mostrarError(error.message || 'No se pudieron consultar los movimientos.');
         } finally {
-            cargando.classList.add('oculto');
+            if (version === versionMovimientos) cargando.classList.add('oculto');
         }
     }
 

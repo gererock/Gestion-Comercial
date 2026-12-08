@@ -35,34 +35,36 @@
         const formulario = document.getElementById(id);
         const campos = formulario.querySelector('fieldset');
         const estado = formulario.querySelector('[role="status"]');
+        const avisar = (texto, tipo) => Experiencia.presentarAviso(estado, texto, tipo);
+        formulario.addEventListener('invalid', () => avisar(''), true);
 
         formulario.addEventListener('submit', async evento => {
             evento.preventDefault();
             if (campos.disabled) return;
             const body = JSON.stringify(leer());
             campos.disabled = true;
-            estado.textContent = 'Guardando…';
+            avisar('Guardando…');
             try {
                 mostrar(await solicitar(ruta, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body
                 }));
-                estado.textContent = 'Cambios guardados.';
+                avisar('Cambios guardados.', 'exito');
             } catch (error) {
-                estado.textContent = error.message;
+                avisar(error.message, 'error');
             } finally {
                 campos.disabled = false;
             }
         });
 
-        estado.textContent = 'Cargando…';
+        avisar('Cargando…');
         try {
             mostrar(await solicitar(ruta));
             campos.disabled = false;
-            estado.textContent = '';
+            avisar('');
         } catch (error) {
-            estado.textContent = error.message + ' Recargá la página para reintentar.';
+            avisar(error.message + ' Recargá la página para reintentar.', 'error');
         }
     }
 })();

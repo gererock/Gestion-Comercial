@@ -49,6 +49,9 @@
             Auth.cerrarSesion
         );
 
+        const filtros = new URLSearchParams(location.search);
+        document.getElementById('btnVolverClientes').href =
+            Experiencia.conFiltrosClientes('/vendedor/clientes.html', filtros);
 
         const idCliente =
             obtenerIdCliente();
@@ -71,7 +74,7 @@
         
         if (Auth.obtenerRol() === 'ADMINISTRADOR') {
             const historial = document.getElementById('btnHistorialCompras');
-            historial.href = '/vendedor/cliente-historial.html?idCliente=' + idCliente;
+            historial.href = Experiencia.conFiltrosClientes('/vendedor/cliente-historial.html?idCliente=' + idCliente, filtros);
             historial.classList.remove('oculto');
             document.querySelectorAll('[data-solo-admin]').forEach(elemento => elemento.classList.remove('oculto'));
 
@@ -82,7 +85,7 @@
 
 
             btnEditarCliente.href =
-                `/admin/cliente-editar.html?id=${idCliente}`;
+                Experiencia.conFiltrosClientes(`/admin/cliente-editar.html?origen=detalle&id=${idCliente}`, filtros);
 
 
             btnEditarCliente.classList.remove(
