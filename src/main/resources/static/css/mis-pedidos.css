@@ -1,5 +1,5 @@
 :root {
-    --primary: #ea580c;
+    --primary: #0055e7;
     --surface: #fff;
     --background: #f5f6f8;
     --text: #20242b;
@@ -26,7 +26,7 @@ body {
     gap: 20px;
 }
 .header-contenido { min-height: 76px; }
-.header p { margin: 4px 0 0; color: var(--soft); font-size: 13px; }
+.header p { margin: 4px 0 0; color: var(--soft); font-size: 13px; font-weight: 400; }
 .usuario { justify-content: flex-end; }
 .principal { padding: 38px 0 70px; }
 .titulo { margin-bottom: 24px; }
@@ -55,7 +55,8 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 15px 14px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 th { color: var(--soft); font-size: 12px; text-transform: uppercase; }
 tbody tr:last-child td { border-bottom: 0; }
-.badge { display: inline-flex; padding: 7px 10px; border-radius: 999px; background: #fff4ed; color: #c2410c; font-size: 12px; font-weight: 800; }
+.badge { display: inline-flex; padding: 7px 11px; border-radius: 999px; background: #fff4ed; color: #c2410c; font-size: 12px; font-weight: 800; }
+.badge-pago { background: #eef4ff; color: #3538cd; }
 .btn-detalle {
     display: inline-flex;
     min-height: 34px;

@@ -137,11 +137,16 @@
     }
 
     function formatearTexto(valor) {
-        return valor
-            ? valor.toLowerCase()
-                .replaceAll('_', ' ')
-                .replace(/\b\w/g, letra => letra.toUpperCase())
-            : '-';
+        const etiquetas = {
+            PENDIENTE_APROBACION: 'Pendiente de aprobación',
+            EN_PREPARACION: 'En preparación',
+            RETIRO_LOCAL: 'Retiro en el local',
+            ENVIO: 'Envío a domicilio',
+            VILLA_MARIA: 'Villa María'
+        };
+        return etiquetas[valor] || (valor
+            ? valor.toLowerCase().replaceAll('_', ' ').replace(/^./, letra => letra.toUpperCase())
+            : '-');
     }
 
     function formatearFecha(valor) {

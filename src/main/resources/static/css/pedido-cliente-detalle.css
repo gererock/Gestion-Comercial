@@ -19,7 +19,7 @@ body { margin: 0; background: var(--background); color: var(--text); font-family
     gap: 20px;
 }
 .header-contenido { min-height: 76px; }
-.header p { margin: 4px 0 0; color: var(--soft); font-size: 13px; }
+.header p { margin: 4px 0 0; color: var(--soft); font-size: 13px; font-weight: 400; }
 .principal { padding: 38px 0 70px; }
 .titulo { margin-bottom: 24px; }
 .titulo h1 { margin: 5px 0 8px; font-size: 32px; }

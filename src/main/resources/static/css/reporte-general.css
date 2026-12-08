@@ -36,3 +36,7 @@
 
 .reporte-nota { margin-block: 1rem; }
 .reporte h4 { margin-bottom: .5rem; }
+
+@media (max-width: 600px) {
+    .reporte-encabezado .btn { width: 100%; }
+}

@@ -60,15 +60,8 @@
         agregarCelda(fila, 'Pedido', pedido.numeroPedido || `#${pedido.idPedido}`);
         agregarCelda(fila, 'Fecha', formatearFecha(pedido.fechaCreacion));
 
-        const estado = document.createElement('td');
-        estado.dataset.label = 'Estado';
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = formatearTexto(pedido.estadoPedido);
-        estado.appendChild(badge);
-        fila.appendChild(estado);
-
-        agregarCelda(fila, 'Pago', formatearTexto(pedido.estadoPago));
+        agregarEstado(fila, 'Estado', pedido.estadoPedido);
+        agregarEstado(fila, 'Pago', pedido.estadoPago, 'badge badge-pago');
         agregarCelda(fila, 'Entrega', formatearTexto(pedido.medioEntrega));
         agregarCelda(fila, 'Destino', formatearDestino(pedido));
         agregarCelda(fila, 'Total', formatearDinero(pedido.total));
@@ -96,6 +89,16 @@
             .join(' · ') || '-';
     }
 
+    function agregarEstado(fila, etiqueta, valor, clase = 'badge') {
+        const celda = document.createElement('td');
+        celda.dataset.label = etiqueta;
+        const estado = document.createElement('span');
+        estado.className = clase;
+        estado.textContent = formatearTexto(valor);
+        celda.appendChild(estado);
+        fila.appendChild(celda);
+    }
+
     function agregarCelda(fila, etiqueta, valor) {
         const celda = document.createElement('td');
         celda.dataset.label = etiqueta;
@@ -104,11 +107,16 @@
     }
 
     function formatearTexto(valor) {
-        return valor
-            ? valor.toLowerCase()
-                .replaceAll('_', ' ')
-                .replace(/\b\w/g, letra => letra.toUpperCase())
-            : '-';
+        const etiquetas = {
+            PENDIENTE_APROBACION: 'Pendiente de aprobación',
+            EN_PREPARACION: 'En preparación',
+            RETIRO_LOCAL: 'Retiro en el local',
+            ENVIO: 'Envío a domicilio',
+            VILLA_MARIA: 'Villa María'
+        };
+        return etiquetas[valor] || (valor
+            ? valor.toLowerCase().replaceAll('_', ' ').replace(/^./, letra => letra.toUpperCase())
+            : '-');
     }
 
     function formatearFecha(valor) {
