@@ -36,6 +36,12 @@
         }
 
 
+        const parametros = new URLSearchParams(location.search);
+        const listado = new URL('/productos-stock.html', location.origin);
+        for (const filtro of ['idProducto', 'nombre', 'categoria', 'marca', 'estado', 'stock']) {
+            if (parametros.has(filtro)) listado.searchParams.set(filtro, parametros.get(filtro));
+        }
+        document.getElementById('volverListado').href = listado.href;
         idProducto =
             obtenerIdProducto();
 
@@ -1167,7 +1173,7 @@
 
 
         window.location.href =
-            "/admin/index.html";
+            document.getElementById('volverListado').href;
     }
 
 

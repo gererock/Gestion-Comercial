@@ -148,6 +148,10 @@
                 if (new URLSearchParams(location.search).get("stock") === "bajo") stock.value = "bajo";
             }
             await Promise.all(cargas);
+            const filtros = new URLSearchParams(location.search);
+            for (const campo of [idProducto, nombre, categoria, marca, estado, stock]) {
+                if (filtros.has(campo.id)) campo.value = filtros.get(campo.id);
+            }
 
 
             await consultarProductos();
@@ -641,7 +645,11 @@
         agregarCelda(fila, "Producto", producto.nombre);
         if (esAdministrador()) {
             const editar = document.createElement("a");
-            editar.href = "/editar-producto.html?id=" + producto.idProducto;
+            const parametros = new URLSearchParams({ id: producto.idProducto });
+            for (const campo of [idProducto, nombre, categoria, marca, estado, stock]) {
+                if (campo.value) parametros.set(campo.id, campo.value);
+            }
+            editar.href = "/editar-producto.html?" + parametros;
             editar.textContent = "Editar";
             editar.setAttribute("aria-label", "Editar " + producto.nombre);
             fila.lastElementChild.append(" ", editar);

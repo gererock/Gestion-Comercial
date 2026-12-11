@@ -10,6 +10,7 @@
 
     <link rel="stylesheet" href="/css/categorias.css">
     <link rel="stylesheet" href="/css/experiencia.css">
+    <link rel="stylesheet" href="/css/navegacion.css">
 </head>
 
 <body>
@@ -24,9 +25,7 @@
 
             <div class="marca">
 
-                <div class="logo-simbolo">
-                    TD
-                </div>
+                <div class="logo-simbolo"><img class="marca-compartida" src="/img/institucional/logo-td.webp" alt="" width="40" height="40"></div>
 
                 <div>
                     <h1>Todo Descartable</h1>
@@ -75,9 +74,12 @@
 
             </div>
 
-            <button id="btnNuevaCategoria" class="btn btn-primary" type="button">
+            <div class="acciones-navegacion">
+                <a href="/admin/index.html" class="nav-regreso">← Volver al panel</a>
+                <button id="btnNuevaCategoria" class="btn btn-primary" type="button">
                 + Nueva categoría
             </button>
+            </div>
 
         </section>
 
@@ -302,7 +304,7 @@
 
             <!-- TABLA -->
 
-            <div id="contenedorTabla" class="tabla-responsive">
+            <div id="contenedorTabla" class="tabla-responsive tabla-gestion">
 
                 <table>
 
